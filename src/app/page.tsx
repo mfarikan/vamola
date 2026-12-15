@@ -20,6 +20,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [showUnitForm, setShowUnitForm] = useState(false);
+  const [unitForm, setUnitForm] = useState({ code: "", name: "", parentId: "" });
   const [saving, setSaving] = useState(false);
   const [busyDocument, setBusyDocument] = useState("");
   const [form, setForm] = useState({ title: "", documentType: "Politika", documentCode: "", decimalFolderCode: "", ownerUnitId: "" });
@@ -52,6 +54,16 @@ export default function Home() {
     review: documents.filter(d => d.status === "IN_REVIEW").length,
     published: documents.filter(d => d.status === "PUBLISHED").length
   }), [documents]);
+
+  async function createUnit(event: React.FormEvent) {
+    event.preventDefault(); setSaving(true); setError("");
+    try {
+      const response = await fetch("/api/units", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(unitForm) });
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Birim oluşturulamadı.");
+      setShowUnitForm(false); setUnitForm({ code: "", name: "", parentId: "" }); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Birim oluşturulamadı."); }
+    finally { setSaving(false); }
+  }
 
   async function transitionDocument(document: DocumentRow) {
     const next: Record<string, string> = { DRAFT: "IN_REVIEW", IN_REVIEW: "APPROVED", APPROVED: "PUBLISHED" };
@@ -118,12 +130,13 @@ export default function Home() {
         </section>
 
         <section className="panel units-panel" id="units">
-          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><span className="unit-total">{units.length} aktif birim</span></div>
+          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span><button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button></div></div>
           {units.length ? <div className="unit-list">{units.map(u => <div className="unit-chip" key={u.id}><b>{u.code}</b><span>{u.name}</span></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
         </section>
         <footer>VAMOLA · Doküman ve Kayıt Yönetim Sistemi <span>İlk geliştirme sürümü</span></footer>
       </section>
 
+      {showUnitForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowUnitForm(false); }}><form className="modal" onSubmit={createUnit}><div className="modal-head"><div><span className="eyebrow">ORGANİZASYON</span><h2>Birim oluştur</h2></div><button type="button" className="close" onClick={() => setShowUnitForm(false)}>×</button></div><label>Birim kodu<input required value={unitForm.code} onChange={e => setUnitForm({ ...unitForm, code: e.target.value })} placeholder="Örn. VAM-GM" /></label><label>Birim adı<input required value={unitForm.name} onChange={e => setUnitForm({ ...unitForm, name: e.target.value })} placeholder="Kurumsal birim adı" /></label><label>Üst birim<select value={unitForm.parentId} onChange={e => setUnitForm({ ...unitForm, parentId: e.target.value })}><option value="">Üst birim yok</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label><p className="form-hint">Birim kodu benzersiz olmalıdır. Organizasyon değişiklikleri birim kaydını silmeden pasifleştirme yoluyla yönetilir.</p><div className="modal-actions"><button type="button" className="subtle" onClick={() => setShowUnitForm(false)}>Vazgeç</button><button className="primary" disabled={saving}>{saving ? "Kaydediliyor…" : "Birimi oluştur"}</button></div></form></div>}
       {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false); }}><form className="modal" onSubmit={createDocument}><div className="modal-head"><div><span className="eyebrow">YENİ KAYIT</span><h2>Doküman oluştur</h2></div><button type="button" className="close" onClick={() => setShowForm(false)}>×</button></div>
         <label>Doküman adı<input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Dokümanın tam adı" /></label>
         <div className="form-grid"><label>Doküman türü<select value={form.documentType} onChange={e => setForm({ ...form, documentType: e.target.value })}><option>Politika</option><option>Prosedür</option><option>Talimat</option><option>Standart</option><option>Plan</option><option>Rapor</option><option>Form</option><option>Teknik doküman</option><option>Akademik doküman</option><option>Eğitim dokümanı</option><option>Diğer</option></select></label>
