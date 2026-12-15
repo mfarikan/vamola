@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 
 const transitions: Record<string, string[]> = {
+  PLANNED: ["DRAFT"],
   DRAFT: ["IN_REVIEW"],
   IN_REVIEW: ["DRAFT", "APPROVED"],
   APPROVED: ["PUBLISHED", "IN_REVIEW"],
