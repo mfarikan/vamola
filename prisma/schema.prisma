@@ -23,7 +23,8 @@ enum ApprovalState {
   REJECTED
   CANCELLED
 }
-\nenum SourceType {
+
+enum SourceType {
   INTERNAL
   EXTERNAL
 }
