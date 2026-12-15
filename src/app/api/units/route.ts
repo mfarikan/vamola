@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  try {
+    const units = await prisma.orgUnit.findMany({
+      where: { isActive: true },
+      orderBy: [{ parentId: "asc" }, { name: "asc" }]
+    });
+    return NextResponse.json({ data: units });
+  } catch {
+    return NextResponse.json({ error: "Birimler alınamadı. Önce veritabanını yapılandırın." }, { status: 503 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!code || !name) return NextResponse.json({ error: "Birim kodu ve adı zorunludur." }, { status: 400 });
+    const unit = await prisma.orgUnit.create({
+      data: { code, name, parentId: body.parentId || null }
+    });
+    return NextResponse.json({ data: unit }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Birim oluşturulamadı. Birim kodunun benzersiz olduğunu kontrol edin." }, { status: 409 });
+  }
+}
