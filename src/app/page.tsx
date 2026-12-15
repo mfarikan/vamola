@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Unit = { id: string; code: string; name: string };
+type Unit = { id: string; code: string; name: string; parentId?: string | null; isActive?: boolean };
 type DocumentRow = {
   id: string; recordNumber: string; title: string; documentType: string;
   documentCode: string | null; decimalFolderCode: string | null;
@@ -16,6 +16,9 @@ const statusLabels: Record<string, string> = {
 export default function Home() {
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
+  const [allUnits, setAllUnits] = useState<Unit[]>([]);
+  const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
+  const [unitEditForm, setUnitEditForm] = useState({code:"",name:"",parentId:""});
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -30,13 +33,16 @@ export default function Home() {
     setLoading(true);
     setError("");
     try {
-      const [docsRes, unitsRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units")]);
+      const [docsRes, unitsRes, allUnitsRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units"), fetch("/api/units?includeInactive=true")]);
       const docs = await docsRes.json();
       const org = await unitsRes.json();
+      const allOrg = await allUnitsRes.json();
       if (!docsRes.ok) throw new Error(docs.error || "Dokümanlar yüklenemedi.");
       if (!unitsRes.ok) throw new Error(org.error || "Birimler yüklenemedi.");
+      if (!allUnitsRes.ok) throw new Error(allOrg.error || "Organizasyon kayıtları yüklenemedi.");
       setDocuments(docs.data);
       setUnits(org.data);
+      setAllUnits(allOrg.data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sunucuya ulaşılamadı.");
     } finally { setLoading(false); }
@@ -62,6 +68,21 @@ export default function Home() {
       const response = await fetch(`/api/units/${unit.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive: false, note: "Birim yönetim ekranından pasifleştirildi." }) });
       const result = await response.json(); if (!response.ok) throw new Error(result.error || "Birim güncellenemedi."); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Birim güncellenemedi."); }
+  }
+
+  async function updateUnit(id:string, changes:Record<string,unknown>) {
+    setError("");
+    try {
+      const response=await fetch("/api/units/"+id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
+      const result=await response.json(); if(!response.ok) throw new Error(result.error || "Birim güncellenemedi.");
+      setEditingUnit(null); await refresh();
+    } catch(e) { setError(e instanceof Error ? e.message : "Birim güncellenemedi."); }
+  }
+
+  async function saveUnitEdit(event:React.FormEvent) {
+    event.preventDefault();
+    if(!editingUnit) return;
+    await updateUnit(editingUnit.id,unitEditForm);
   }
 
   async function createUnit(event: React.FormEvent) {
@@ -140,11 +161,12 @@ export default function Home() {
 
         <section className="panel units-panel" id="units">
           <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span><button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button></div></div>
-          {units.length ? <div className="unit-list">{units.map(u => <div className="unit-chip" key={u.id}><b>{u.code}</b><span>{u.name}</span><button className="unit-disable" title="Birimi pasifleştir" onClick={() => void deactivateUnit(u)}>×</button></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
+          {allUnits.length ? <div className="org-unit-table">{allUnits.map(u => <div className={"org-unit-row "+(!u.isActive?"inactive-unit":"")} key={u.id}><div className="org-unit-name"><b>{u.code}</b><span>{u.name}</span><small>{u.parentId ? "Üst birim: "+(allUnits.find(p=>p.id===u.parentId)?.name || "Birim") : "Üst birim yok"}</small></div><span className={"unit-state "+(u.isActive?"active":"inactive")}>{u.isActive?"Aktif":"Pasif"}</span><div className="org-unit-actions"><button className="row-action" onClick={()=>{setEditingUnit(u);setUnitEditForm({code:u.code,name:u.name,parentId:u.parentId || ""});}}>Düzenle</button>{u.isActive ? <button className="row-action reject-action" onClick={()=>void deactivateUnit(u)}>Pasifleştir</button> : <button className="row-action" onClick={()=>void updateUnit(u.id,{isActive:true})}>Yeniden etkinleştir</button>}</div></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
         </section>
         <footer>VAMOLA · Doküman ve Kayıt Yönetim Sistemi <span>İlk geliştirme sürümü</span></footer>
       </section>
 
+      {editingUnit && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setEditingUnit(null);}}><form className="modal" onSubmit={saveUnitEdit}><div className="modal-head"><div><span className="eyebrow">ORGANİZASYON</span><h2>Birim bilgilerini düzenle</h2></div><button type="button" className="close" onClick={()=>setEditingUnit(null)}>×</button></div><label>Birim kodu<input required value={unitEditForm.code} onChange={e=>setUnitEditForm({...unitEditForm,code:e.target.value})}/></label><label>Birim adı<input required value={unitEditForm.name} onChange={e=>setUnitEditForm({...unitEditForm,name:e.target.value})}/></label><label>Üst birim<select value={unitEditForm.parentId} onChange={e=>setUnitEditForm({...unitEditForm,parentId:e.target.value})}><option value="">Üst birim yok</option>{allUnits.filter(u=>u.id!==editingUnit.id && u.isActive).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><p className="form-hint">Birim değişiklikleri geçmişe kaydedilir. Mevcut doküman kayıtlarının tarihsel ilişkileri korunur.</p><div className="modal-actions"><button type="button" className="subtle" onClick={()=>setEditingUnit(null)}>Vazgeç</button><button className="primary">Değişiklikleri kaydet</button></div></form></div>}
       {showUnitForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowUnitForm(false); }}><form className="modal" onSubmit={createUnit}><div className="modal-head"><div><span className="eyebrow">ORGANİZASYON</span><h2>Birim oluştur</h2></div><button type="button" className="close" onClick={() => setShowUnitForm(false)}>×</button></div><label>Birim kodu<input required value={unitForm.code} onChange={e => setUnitForm({ ...unitForm, code: e.target.value })} placeholder="Örn. VAM-GM" /></label><label>Birim adı<input required value={unitForm.name} onChange={e => setUnitForm({ ...unitForm, name: e.target.value })} placeholder="Kurumsal birim adı" /></label><label>Üst birim<select value={unitForm.parentId} onChange={e => setUnitForm({ ...unitForm, parentId: e.target.value })}><option value="">Üst birim yok</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label><p className="form-hint">Birim kodu benzersiz olmalıdır. Organizasyon değişiklikleri birim kaydını silmeden pasifleştirme yoluyla yönetilir.</p><div className="modal-actions"><button type="button" className="subtle" onClick={() => setShowUnitForm(false)}>Vazgeç</button><button className="primary" disabled={saving}>{saving ? "Kaydediliyor…" : "Birimi oluştur"}</button></div></form></div>}
       {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false); }}><form className="modal" onSubmit={createDocument}><div className="modal-head"><div><span className="eyebrow">YENİ KAYIT</span><h2>Doküman oluştur</h2></div><button type="button" className="close" onClick={() => setShowForm(false)}>×</button></div>
         <label>Doküman adı<input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Dokümanın tam adı" /></label>
