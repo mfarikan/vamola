@@ -37,7 +37,7 @@ export default function DocumentDetail() {
       const [d,u,a,h] = await Promise.all([fetch("/api/documents/"+params.id),fetch("/api/units"),fetch("/api/documents/"+params.id+"/approvals"),fetch("/api/documents/"+params.id+"/audit")]);
       const dj=await d.json(), uj=await u.json(), aj=await a.json(), hj=await h.json();
       if(!d.ok) throw new Error(dj.error || "Doküman yüklenemedi.");
-      setDoc(dj.data); setUnits(uj.data || []); setApprovals(aj.data || []); setAudit(hj.data || []); setAudit(hj.data || []);
+      setDoc(dj.data); setUnits(uj.data || []); setApprovals(aj.data || []); setAudit(hj.data || []);
     } catch(e) { setError(e instanceof Error ? e.message : "Kayıt yüklenemedi."); }
   }
   useEffect(()=>{void load();},[params.id]);
