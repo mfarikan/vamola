@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 
@@ -31,17 +32,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const documentType = typeof body.documentType === "string" ? body.documentType.trim() : "";
-    if (!title || !documentType) {
-      return NextResponse.json({ error: "Doküman adı ve türü zorunludur." }, { status: 400 });
-    }
+    if (!title || !documentType) return NextResponse.json({ error: "Doküman adı ve türü zorunludur." }, { status: 400 });
 
-    const count = await prisma.document.count();
-    const recordNumber = `VAM-REC-${String(count + 1).padStart(6, "0")}`;
     const document = await prisma.document.create({
       data: {
-        recordNumber,
-        title,
-        documentType,
+        recordNumber: `VAM-REC-${randomUUID().slice(0, 12).toUpperCase()}`,
+        title, documentType,
         documentCode: body.documentCode?.trim() || null,
         decimalFolderCode: body.decimalFolderCode?.trim() || null,
         subfolderName: body.subfolderName?.trim() || null,
@@ -51,7 +47,7 @@ export async function POST(request: NextRequest) {
       include: { ownerUnit: true }
     });
     await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: document.id, action: "CREATED", details: { recordNumber } }
+      data: { entityType: "Document", entityId: document.id, action: "CREATED", details: { recordNumber: document.recordNumber } }
     });
     return NextResponse.json({ data: document }, { status: 201 });
   } catch {
