@@ -3,10 +3,11 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const includeInactive = new URL(request.url).searchParams.get("includeInactive") === "true";
     const units = await prisma.orgUnit.findMany({
-      where: { isActive: true },
+      where: includeInactive ? {} : { isActive: true },
       orderBy: [{ parentId: "asc" }, { name: "asc" }]
     });
     return NextResponse.json({ data: units });
