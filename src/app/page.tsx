@@ -29,6 +29,7 @@ export default function Home() {
   const [importRecords,setImportRecords] = useState<Array<Record<string,string>>>([]);
   const [importPreview,setImportPreview] = useState<any>(null);
   const [importBusy,setImportBusy] = useState(false);
+  const [applyExactUnitMatches,setApplyExactUnitMatches] = useState(false);
   const [unitForm, setUnitForm] = useState({ code: "", name: "", parentId: "" });
   const [saving, setSaving] = useState(false);
   const [busyDocument, setBusyDocument] = useState("");
@@ -96,7 +97,7 @@ export default function Home() {
   async function commitImport() {
     setImportBusy(true); setError("");
     try {
-      const response=await fetch("/api/documents/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({records:importRecords,mode:"commit",confirm:true})});
+      const response=await fetch("/api/documents/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({records:applyExactUnitMatches ? importRecords.map(row=>{const match=importPreview?.ownerUnitMappings?.find((m:any)=>m.legacyId===row.legacyId)?.exactUnitMatch;return match?{...row,ownerUnitId:match.id}:row;}) : importRecords,mode:"commit",confirm:true})});
       const result=await response.json(); if(!response.ok) throw new Error(result.error || "Envanter aktarılamadı.");
       setImportPreview(result.data); await refresh();
       setShowImport(false); setImportRecords([]); setImportPreview(null);
@@ -211,7 +212,7 @@ export default function Home() {
       </aside>
 
       <section className="main">
-        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);}}>Envanter aktar</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
+        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
         {error && <div className="alert">{error}</div>}
         <div className="intro"><div><h2>Kurumsal bilgi, tek merkezde.</h2><p>Dokümanların kaydı, sınıflandırılması ve yaşam döngüsü için merkezi çalışma alanı.</p></div><span className="intro-symbol">V.</span></div>
 
@@ -242,7 +243,7 @@ export default function Home() {
         <label>Envanter CSV dosyası<input type="file" accept=".csv,text/csv" onChange={e=>{const file=e.target.files?.[0];if(file)void readImportFile(file);}}/></label>
         {importBusy && <p className="muted-note">Dosya inceleniyor…</p>}
         {importPreview && <div className="import-preview"><div className="import-metrics"><div><b>{importPreview.total}</b><small>Toplam satır</small></div><div><b>{importPreview.valid}</b><small>Aktarıma uygun</small></div><div><b>{importPreview.issues.length}</b><small>Hata</small></div><div><b>{importPreview.ownerUnitMappings.length}</b><small>Birim eşleştirmesi incelenecek</small></div></div>
-          <p className="form-hint">Yalnızca ENV-001, ENV-002 ve ENV-003 kayıtlarının kodları resmî doküman kodu olarak aktarılır. Diğer kodlar eski envanter önerisi olarak korunur. Birim adları otomatik sorumlu birime dönüştürülmez; kaynak etiketleri saklanır.</p>
+          <p className="form-hint">Yalnızca ENV-001, ENV-002 ve ENV-003 kayıtlarının kodları resmî doküman kodu olarak aktarılır. Diğer kodlar eski envanter önerisi olarak korunur. Birim adları otomatik sorumlu birime dönüştürülmez; kaynak etiketleri saklanır.</p><label className="mapping-choice"><input type="checkbox" checked={applyExactUnitMatches} onChange={e=>setApplyExactUnitMatches(e.target.checked)}/> Tam adı eşleşen aktif birimleri sorumlu birim olarak ata (yalnızca açıkça onaylanan birebir eşleşmeler)</label>
           {importPreview.issues.length>0 && <div className="import-issues"><b>Aktarımı engelleyen kayıtlar</b>{importPreview.issues.map((issue:any,index:number)=><small key={index}>Satır {issue.row} · {issue.legacyId || "Kayıt no yok"}: {issue.issue}</small>)}</div>}
           {importPreview.ownerUnitMappings.length>0 && <div className="import-mapping"><b>Birim eşleştirmesi incelemesi</b>{importPreview.ownerUnitMappings.slice(0,8).map((m:any)=><small key={m.legacyId}>{m.legacyId}: {m.sourceLabel} {m.exactUnitMatch ? "— aynı adlı birim bulundu; otomatik atanmadı" : "— eşleşen aktif birim yok"}</small>)}</div>}
           <div className="modal-actions"><button type="button" className="subtle" onClick={()=>{setImportPreview(null);setImportRecords([]);}}>Ön izlemeyi temizle</button><button className="primary" disabled={importBusy || importPreview.valid!==importPreview.total || importPreview.total===0} onClick={()=>void commitImport()}>Doğrulanan {importPreview.total} kaydı aktar</button></div>
