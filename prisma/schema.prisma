@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum DocumentStatus {
+  PLANNED
   DRAFT
   IN_REVIEW
   APPROVED
@@ -53,6 +54,18 @@ model OrgUnit {
 model Document {
   id                 String            @id @default(cuid())
   recordNumber       String            @unique
+  legacyId           String?           @unique
+  legacyDocumentCode String?
+  legacyStatus       String?
+  legacyOwnerLabel   String?
+  legacyResponsibleUnitLabel String?
+  legacyVersionLabel String?
+  legacyDate         DateTime?
+  legacyConfidentiality String?
+  legacyRelatedDocuments String?
+  legacyNote         String?
+  priority           String?
+  legacyData         Json?
   documentCode       String?
   title              String
   documentType       String
