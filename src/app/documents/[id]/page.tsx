@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 type Unit = { id: string; code: string; name: string };
 type Version = { id: string; versionLabel: string; fileName: string | null; fileUrl: string | null; checksum: string | null; changeNote: string | null; createdAt: string };
 type Reference = { id: string; sourceTitle: string; issuer: string | null; sourceUrl: string | null; sourceVersion: string | null; note: string | null };
+type Approval = { id: string; sequence: number; state: string; responsibleUnit: Unit | null; assignee: { displayName: string } | null; decisionNote: string | null };
 type Doc = { id: string; recordNumber: string; title: string; documentType: string; documentCode: string | null; decimalFolderCode: string | null; subfolderName: string | null; description: string | null; status: string; currentVersion: string | null; confidentiality: string; ownerUnit: Unit | null; versions: Version[]; externalReferences: Reference[] };
 const labels: Record<string,string> = { DRAFT:"Taslak", IN_REVIEW:"İncelemede", APPROVED:"Onaylandı", PUBLISHED:"Yürürlükte", SUPERSEDED:"Revize edildi", ARCHIVED:"Arşiv", WITHDRAWN:"Yürürlükten kaldırıldı" };
 const next: Record<string,string[]> = { DRAFT:["IN_REVIEW"], IN_REVIEW:["DRAFT","APPROVED"], APPROVED:["IN_REVIEW","PUBLISHED"], PUBLISHED:["SUPERSEDED","ARCHIVED","WITHDRAWN"], SUPERSEDED:["ARCHIVED"] };
@@ -15,6 +16,9 @@ export default function DocumentDetail() {
   const params = useParams<{id:string}>();
   const [doc,setDoc] = useState<Doc|null>(null);
   const [units,setUnits] = useState<Unit[]>([]);
+  const [approvals,setApprovals] = useState<Approval[]>([]);
+  const [approvalForm,setApprovalForm] = useState({ responsibleUnitId: "", sequence: "1" });
+  const [showApproval,setShowApproval] = useState(false);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   const [versionForm,setVersionForm] = useState({versionLabel:"",fileName:"",fileUrl:"",checksum:"",changeNote:""});
@@ -24,10 +28,10 @@ export default function DocumentDetail() {
 
   async function load() {
     try {
-      const [d,u] = await Promise.all([fetch("/api/documents/"+params.id),fetch("/api/units")]);
-      const dj=await d.json(), uj=await u.json();
+      const [d,u,a] = await Promise.all([fetch("/api/documents/"+params.id),fetch("/api/units"),fetch("/api/documents/"+params.id+"/approvals")]);
+      const dj=await d.json(), uj=await u.json(), aj=await a.json();
       if(!d.ok) throw new Error(dj.error || "Doküman yüklenemedi.");
-      setDoc(dj.data); setUnits(uj.data || []);
+      setDoc(dj.data); setUnits(uj.data || []); setApprovals(aj.data || []);
     } catch(e) { setError(e instanceof Error ? e.message : "Kayıt yüklenemedi."); }
   }
   useEffect(()=>{void load();},[params.id]);
@@ -55,6 +59,10 @@ export default function DocumentDetail() {
       {(next[doc.status] || []).map(s=><button key={s} disabled={busy} className="primary" onClick={()=>void send("/api/documents/"+doc.id,{action:"TRANSITION",status:s},"PATCH")}>{s==="IN_REVIEW"?"İncelemeye gönder":s==="APPROVED"?"Onayla":s==="PUBLISHED"?"Yayımla":s==="SUPERSEDED"?"Revize edildi olarak işaretle":s==="ARCHIVED"?"Arşivle":s==="WITHDRAWN"?"Yürürlükten kaldır":"Taslağa döndür"}</button>)}
       {!next[doc.status]?.length && <span className="muted-note">Bu durumdan başka bir duruma geçiş tanımlı değil.</span>}
     </div></section>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>İnceleme ve onay görevleri</h3><p>Kişi işlemleri, kurumsal birim sorumluluğu altında izlenir</p></div><button className="subtle" onClick={()=>setShowApproval(!showApproval)}>＋ Görev ata</button></div>
+      {showApproval && <form className="inline-form" onSubmit={e=>{e.preventDefault();void send("/api/documents/"+doc.id+"/approvals",{responsibleUnitId:approvalForm.responsibleUnitId,sequence:Number(approvalForm.sequence)}).then(ok=>{if(ok){setShowApproval(false);setApprovalForm({responsibleUnitId:"",sequence:"1"});}});}}><div className="form-grid"><label>Sorumlu birim<select required value={approvalForm.responsibleUnitId} onChange={e=>setApprovalForm({...approvalForm,responsibleUnitId:e.target.value})}><option value="">Birim seçin</option>{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>İş akışı sırası<input type="number" min="1" value={approvalForm.sequence} onChange={e=>setApprovalForm({...approvalForm,sequence:e.target.value})}/></label></div><button className="primary" disabled={busy || !approvalForm.responsibleUnitId}>Onay görevi oluştur</button></form>}
+      {approvals.length ? <div className="record-list">{approvals.map(a=><div className="record-item" key={a.id}><b>Adım {a.sequence}</b><span>{a.responsibleUnit?.name || a.assignee?.displayName || "Atama bilgisi yok"}</span><small>{a.state==="PENDING"?"Bekliyor":a.state==="APPROVED"?"Onaylandı":a.state==="REJECTED"?"Reddedildi":"İptal"} · {a.decisionNote || "Not yok"}</small></div>)}</div> : <p className="muted-note">Henüz inceleme veya onay görevi tanımlanmadı.</p>}
+    </section>
     <section className="panel detail-panel"><div className="panel-head"><div><h3>Sürümler</h3><p>Dosya ve değişiklik geçmişi</p></div><button className="primary" onClick={()=>setShowVersion(!showVersion)}>＋ Sürüm ekle</button></div>
       {showVersion && <form className="inline-form" onSubmit={e=>{e.preventDefault();void send("/api/documents/"+doc.id+"/versions",versionForm).then(ok=>{if(ok){setShowVersion(false);setVersionForm({versionLabel:"",fileName:"",fileUrl:"",checksum:"",changeNote:""});}});}}><div className="form-grid"><label>Sürüm etiketi<input required value={versionForm.versionLabel} onChange={e=>setVersionForm({...versionForm,versionLabel:e.target.value})} placeholder="Örn. 1.0" /></label><label>Dosya adı<input value={versionForm.fileName} onChange={e=>setVersionForm({...versionForm,fileName:e.target.value})} /></label></div><label>Dosya bağlantısı<input value={versionForm.fileUrl} onChange={e=>setVersionForm({...versionForm,fileUrl:e.target.value})} placeholder="Dosya depolama bağlantısı" /></label><label>Değişiklik notu<input value={versionForm.changeNote} onChange={e=>setVersionForm({...versionForm,changeNote:e.target.value})} /></label><button className="primary" disabled={busy}>Sürümü kaydet</button></form>}
       {doc.versions.length ? <div className="record-list">{doc.versions.map(v=><div className="record-item" key={v.id}><b>v{v.versionLabel}</b><span>{v.fileName || "Dosya adı belirtilmedi"}</span><small>{new Date(v.createdAt).toLocaleString("tr-TR")} · {v.changeNote || "Değişiklik notu yok"}</small>{v.fileUrl && <a href={v.fileUrl} target="_blank" rel="noreferrer">Dosyayı aç ↗</a>}</div>)}</div> : <p className="muted-note">Henüz sürüm kaydı yok.</p>}
