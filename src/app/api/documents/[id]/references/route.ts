@@ -9,6 +9,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const body = await request.json();
     const sourceTitle = typeof body.sourceTitle === "string" ? body.sourceTitle.trim() : "";
     if (!sourceTitle) return NextResponse.json({ error: "Kaynak başlığı zorunludur." }, { status: 400 });
+    if (body.sourceUrl) {
+      try {
+        const url = new URL(body.sourceUrl);
+        if (!["http:", "https:"].includes(url.protocol)) throw new Error();
+      } catch {
+        return NextResponse.json({ error: "Kaynak bağlantısı geçerli bir HTTP veya HTTPS adresi olmalıdır." }, { status: 400 });
+      }
+    }
     const reference = await prisma.externalReference.create({
       data: {
         documentId: id, sourceTitle, issuer: body.issuer || null,
