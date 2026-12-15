@@ -118,7 +118,7 @@ export default function Home() {
         const data:Record<string,string>={};
         headers.forEach((header,index)=>data[header]=row[index] || "");
         const date=data["Tarih"] || "";
-        const dateMatch=date.match(/^(\\d{1,2})[.\\-/](\\d{1,2})[.\\-/](\\d{4})$/);
+        const dateMatch=date.match(/^(\d{1,2})[.\\-/](\d{1,2})[.\\-/](\d{4})$/);
         return {
           legacyId:data["Kayıt No"],
           documentCode:data["Doküman Kodu"],
@@ -263,7 +263,7 @@ export default function Home() {
 }
 
 function parseDelimited(input:string):string[][] {
-  const firstLine=input.split(/\\r?\\n/,1)[0] || "";
+  const firstLine=input.split(/\r?\n/,1)[0] || "";
   const delimiter=(firstLine.match(/;/g)||[]).length>(firstLine.match(/,/g)||[]).length?";":",";
   const rows:string[][]=[]; let row:string[]=[]; let field=""; let quoted=false;
   for(let i=0;i<input.length;i++){
@@ -271,7 +271,7 @@ function parseDelimited(input:string):string[][] {
     if(char==='"' && quoted && input[i+1]==='"'){field+='"';i++;}
     else if(char==='"'){quoted=!quoted;}
     else if(char===delimiter && !quoted){row.push(field);field="";}
-    else if((char==="\\n" || char==="\\r") && !quoted){if(char==="\\r" && input[i+1]==="\\n")i++;row.push(field);rows.push(row);row=[];field="";}
+    else if((char==="\n" || char==="\r") && !quoted){if(char==="\r" && input[i+1]==="\n")i++;row.push(field);rows.push(row);row=[];field="";}
     else field+=char;
   }
   if(field.length || row.length){row.push(field);rows.push(row);}
