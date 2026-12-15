@@ -13,6 +13,8 @@ export async function GET(request: NextRequest) {
         ...(q ? { OR: [
           { title: { contains: q, mode: "insensitive" } },
           { recordNumber: { contains: q, mode: "insensitive" } },
+          { legacyId: { contains: q, mode: "insensitive" } },
+          { legacyDocumentCode: { contains: q, mode: "insensitive" } },
           { documentCode: { contains: q, mode: "insensitive" } }
         ] } : {}),
         ...(status ? { status: status as never } : {})
