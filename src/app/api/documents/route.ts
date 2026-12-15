@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  try {
+    const q = request.nextUrl.searchParams.get("q")?.trim();
+    const status = request.nextUrl.searchParams.get("status");
+    const documents = await prisma.document.findMany({
+      where: {
+        ...(q ? { OR: [
+          { title: { contains: q, mode: "insensitive" } },
+          { recordNumber: { contains: q, mode: "insensitive" } },
+          { documentCode: { contains: q, mode: "insensitive" } }
+        ] } : {}),
+        ...(status ? { status: status as never } : {})
+      },
+      include: { ownerUnit: true, versions: { orderBy: { createdAt: "desc" }, take: 1 } },
+      orderBy: { updatedAt: "desc" },
+      take: 200
+    });
+    return NextResponse.json({ data: documents });
+  } catch {
+    return NextResponse.json({ error: "Doküman kayıtları alınamadı. Veritabanı bağlantısını kontrol edin." }, { status: 503 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const documentType = typeof body.documentType === "string" ? body.documentType.trim() : "";
+    if (!title || !documentType) {
+      return NextResponse.json({ error: "Doküman adı ve türü zorunludur." }, { status: 400 });
+    }
+
+    const count = await prisma.document.count();
+    const recordNumber = `VAM-REC-${String(count + 1).padStart(6, "0")}`;
+    const document = await prisma.document.create({
+      data: {
+        recordNumber,
+        title,
+        documentType,
+        documentCode: body.documentCode?.trim() || null,
+        decimalFolderCode: body.decimalFolderCode?.trim() || null,
+        subfolderName: body.subfolderName?.trim() || null,
+        ownerUnitId: body.ownerUnitId || null,
+        description: body.description?.trim() || null
+      },
+      include: { ownerUnit: true }
+    });
+    await prisma.auditEvent.create({
+      data: { entityType: "Document", entityId: document.id, action: "CREATED", details: { recordNumber } }
+    });
+    return NextResponse.json({ data: document }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Doküman kaydı oluşturulamadı. Birim ve veritabanı bilgilerini kontrol edin." }, { status: 503 });
+  }
+}
