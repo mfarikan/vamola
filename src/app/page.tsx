@@ -118,7 +118,7 @@ export default function Home() {
         const data:Record<string,string>={};
         headers.forEach((header,index)=>data[header]=row[index] || "");
         const date=data["Tarih"] || "";
-        const dateMatch=date.match(/^(\d{1,2})[.\\-/](\d{1,2})[.\\-/](\d{4})$/);
+        const dateMatch=date.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
         return {
           legacyId:data["Kayıt No"],
           documentCode:data["Doküman Kodu"],
