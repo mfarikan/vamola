@@ -42,6 +42,7 @@ model OrgUnit {
   documents   Document[]
   history     OrgUnitHistory[]
   memberships UserUnitMembership[]
+  approvalTasks ApprovalTask[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -169,6 +170,7 @@ model ApprovalTask {
   documentId  String
   assigneeId  String?
   responsibleUnitId String?
+  responsibleUnit OrgUnit? @relation(fields: [responsibleUnitId], references: [id])
   sequence    Int            @default(1)
   state       ApprovalState  @default(PENDING)
   decisionNote String?
