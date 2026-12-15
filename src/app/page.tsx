@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Unit = { id: string; code: string; name: string };
+type DocumentRow = {
+  id: string; recordNumber: string; title: string; documentType: string;
+  documentCode: string | null; decimalFolderCode: string | null;
+  status: string; updatedAt: string; ownerUnit: Unit | null;
+};
+const statusLabels: Record<string, string> = {
+  DRAFT: "Taslak", IN_REVIEW: "İncelemede", APPROVED: "Onaylandı",
+  PUBLISHED: "Yürürlükte", SUPERSEDED: "Revize edildi", ARCHIVED: "Arşiv", WITHDRAWN: "Yürürlükten kaldırıldı"
+};
+
+export default function Home() {
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ title: "", documentType: "Politika", documentCode: "", decimalFolderCode: "", ownerUnitId: "" });
+
+  async function refresh() {
+    setLoading(true);
+    setError("");
+    try {
+      const [docsRes, unitsRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units")]);
+      const docs = await docsRes.json();
+      const org = await unitsRes.json();
+      if (!docsRes.ok) throw new Error(docs.error || "Dokümanlar yüklenemedi.");
+      if (!unitsRes.ok) throw new Error(org.error || "Birimler yüklenemedi.");
+      setDocuments(docs.data);
+      setUnits(org.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sunucuya ulaşılamadı.");
+    } finally { setLoading(false); }
+  }
+
+  useEffect(() => { void refresh(); }, []);
+
+  const filtered = useMemo(() => documents.filter(d =>
+    [d.title, d.recordNumber, d.documentCode || "", d.ownerUnit?.name || ""].join(" ").toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr"))
+  ), [documents, query]);
+
+  const counts = useMemo(() => ({
+    total: documents.length,
+    draft: documents.filter(d => d.status === "DRAFT").length,
+    review: documents.filter(d => d.status === "IN_REVIEW").length,
+    published: documents.filter(d => d.status === "PUBLISHED").length
+  }), [documents]);
+
+  async function createDocument(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/documents", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Kayıt oluşturulamadı.");
+      setShowForm(false);
+      setForm({ title: "", documentType: "Politika", documentCode: "", decimalFolderCode: "", ownerUnitId: "" });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Kayıt oluşturulamadı.");
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <main className="shell">
+      <aside className="sidebar">
+        <div className="brand"><span className="brand-mark">V</span><div><b>VAMOLA</b><small>YÖNETİM SİSTEMLERİ</small></div></div>
+        <div className="nav-label">ÇALIŞMA ALANI</div>
+        <a className="nav-item active" href="#"><span>▦</span> Genel Bakış</a>
+        <a className="nav-item" href="#documents"><span>▤</span> Dokümanlar</a>
+        <a className="nav-item" href="#units"><span>⌂</span> Organizasyon</a>
+        <div className="sidebar-bottom"><div className="system-dot" /> Sistem çekirdeği <span>v0.1</span></div>
+      </aside>
+
+      <section className="main">
+        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
+        {error && <div className="alert">{error}</div>}
+        <div className="intro"><div><h2>Kurumsal bilgi, tek merkezde.</h2><p>Dokümanların kaydı, sınıflandırılması ve yaşam döngüsü için merkezi çalışma alanı.</p></div><span className="intro-symbol">V.</span></div>
+
+        <div className="metrics">
+          <Metric label="Toplam kayıt" value={loading ? "—" : counts.total.toString()} note="Sistemdeki dokümanlar" />
+          <Metric label="Taslak" value={loading ? "—" : counts.draft.toString()} note="Hazırlık aşamasında" />
+          <Metric label="İncelemede" value={loading ? "—" : counts.review.toString()} note="Değerlendirme bekliyor" />
+          <Metric label="Yürürlükte" value={loading ? "—" : counts.published.toString()} note="Güncel dokümanlar" />
+        </div>
+
+        <section className="panel" id="documents">
+          <div className="panel-head"><div><h3>Doküman kayıtları</h3><p>Kurumsal doküman sicili</p></div><button className="subtle" onClick={() => void refresh()}>↻ Yenile</button></div>
+          <div className="toolbar"><div className="search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Ad, kayıt no, kod veya birim ara..." /></div><span className="result-count">{filtered.length} kayıt</span></div>
+          <div className="table-wrap"><table><thead><tr><th>KAYIT NO / DOKÜMAN</th><th>TÜR</th><th>SORUMLU BİRİM</th><th>DESİMAL KOD</th><th>DURUM</th></tr></thead><tbody>
+            {loading ? <tr><td colSpan={5} className="empty">Kayıtlar yükleniyor…</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="empty">Henüz doküman kaydı yok. İlk kaydı oluşturabilirsiniz.</td></tr> : filtered.map(d => <tr key={d.id}><td><b>{d.title}</b><small>{d.recordNumber}{d.documentCode ? " · " + d.documentCode : ""}</small></td><td>{d.documentType}</td><td>{d.ownerUnit?.name || "Atanmamış"}</td><td>{d.decimalFolderCode || "—"}</td><td><span className={"status " + d.status.toLowerCase()}>{statusLabels[d.status] || d.status}</span></td></tr>)}
+          </tbody></table></div>
+        </section>
+
+        <section className="panel units-panel" id="units">
+          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><span className="unit-total">{units.length} aktif birim</span></div>
+          {units.length ? <div className="unit-list">{units.map(u => <div className="unit-chip" key={u.id}><b>{u.code}</b><span>{u.name}</span></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
+        </section>
+        <footer>VAMOLA · Doküman ve Kayıt Yönetim Sistemi <span>İlk geliştirme sürümü</span></footer>
+      </section>
+
+      {showForm && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowForm(false); }}><form className="modal" onSubmit={createDocument}><div className="modal-head"><div><span className="eyebrow">YENİ KAYIT</span><h2>Doküman oluştur</h2></div><button type="button" className="close" onClick={() => setShowForm(false)}>×</button></div>
+        <label>Doküman adı<input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Dokümanın tam adı" /></label>
+        <div className="form-grid"><label>Doküman türü<select value={form.documentType} onChange={e => setForm({ ...form, documentType: e.target.value })}><option>Politika</option><option>Prosedür</option><option>Talimat</option><option>Standart</option><option>Plan</option><option>Rapor</option><option>Form</option><option>Teknik doküman</option><option>Akademik doküman</option><option>Eğitim dokümanı</option><option>Diğer</option></select></label>
+        <label>Sorumlu birim<select value={form.ownerUnitId} onChange={e => setForm({ ...form, ownerUnitId: e.target.value })}><option value="">Birim seçilmedi</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label></div>
+        <div className="form-grid"><label>Mevcut doküman kodu<input value={form.documentCode} onChange={e => setForm({ ...form, documentCode: e.target.value })} placeholder="Varsa mevcut kod" /></label><label>Desimal klasör kodu<input value={form.decimalFolderCode} onChange={e => setForm({ ...form, decimalFolderCode: e.target.value })} placeholder="Örn. 1.2.3" /></label></div>
+        <p className="form-hint">Sistem kayıt numarası otomatik üretilir. Mevcut doküman kodu kendiliğinden atanmaz.</p>
+        <div className="modal-actions"><button type="button" className="subtle" onClick={() => setShowForm(false)}>Vazgeç</button><button className="primary" disabled={saving}>{saving ? "Kaydediliyor…" : "Kaydı oluştur"}</button></div>
+      </form></div>}
+    </main>
+  );
+}
+
+function Metric({ label, value, note }: { label: string; value: string; note: string }) {
+  return <div className="metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></div>;
+}
