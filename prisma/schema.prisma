@@ -17,7 +17,13 @@ enum DocumentStatus {
   WITHDRAWN
 }
 
-enum ApprovalState {\n  PENDING\n  APPROVED\n  REJECTED\n  CANCELLED\n}\n\nenum SourceType {
+enum ApprovalState {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+\nenum SourceType {
   INTERNAL
   EXTERNAL
 }
@@ -33,6 +39,8 @@ model OrgUnit {
   validFrom   DateTime     @default(now())
   validTo     DateTime?
   documents   Document[]
+  history     OrgUnitHistory[]
+  memberships UserUnitMembership[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -53,11 +61,15 @@ model Document {
   status             DocumentStatus    @default(DRAFT)
   sourceType         SourceType        @default(INTERNAL)
   confidentiality    String            @default("INTERNAL")
+  retentionCategory  String?
+  retentionTrigger   String?
   currentVersion     String?
   effectiveDate      DateTime?
   description        String?
   versions           DocumentVersion[]
   externalReferences ExternalReference[]
+  approvals          ApprovalTask[]
+  retentionEvents    RetentionEvent[]
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
