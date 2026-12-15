@@ -11,17 +11,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!document) return NextResponse.json({ error: "Doküman bulunamadı." }, { status: 404 });
     const versionLabel = typeof body.versionLabel === "string" ? body.versionLabel.trim() : "";
     if (!versionLabel) return NextResponse.json({ error: "Sürüm etiketi zorunludur." }, { status: 400 });
-    const version = await prisma.documentVersion.create({
-      data: {
-        documentId: id, versionLabel,
-        fileName: body.fileName || null, fileUrl: body.fileUrl || null,
-        checksum: body.checksum || null, changeNote: body.changeNote || null,
-        createdBy: body.actorId || null
+    if (body.fileUrl) {
+      try {
+        const url = new URL(body.fileUrl);
+        if (!["http:", "https:"].includes(url.protocol)) throw new Error();
+      } catch {
+        return NextResponse.json({ error: "Dosya bağlantısı geçerli bir HTTP veya HTTPS adresi olmalıdır." }, { status: 400 });
       }
-    });
-    await prisma.document.update({ where: { id }, data: { currentVersion: versionLabel } });
-    await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: id, action: "VERSION_CREATED", actorId: body.actorId || null, details: { versionLabel, fileName: body.fileName || null } }
+    }
+    if (body.checksum && !/^[a-fA-F0-9]{64}$/.test(String(body.checksum))) {
+      return NextResponse.json({ error: "Sağlama değeri SHA-256 biçiminde 64 onaltılık karakter olmalıdır." }, { status: 400 });
+    }
+    const version = await prisma.$transaction(async tx => {
+      const created = await tx.documentVersion.create({
+        data: {
+          documentId: id, versionLabel,
+          fileName: typeof body.fileName === "string" ? body.fileName.trim() || null : null,
+          fileUrl: body.fileUrl || null,
+          checksum: body.checksum || null,
+          changeNote: typeof body.changeNote === "string" ? body.changeNote.trim() || null : null,
+          createdBy: body.actorId || null
+        }
+      });
+      await tx.document.update({ where: { id }, data: { currentVersion: versionLabel } });
+      await tx.auditEvent.create({
+        data: { entityType: "Document", entityId: id, action: "VERSION_CREATED", actorId: body.actorId || null, details: { versionLabel, fileName: body.fileName || null } }
+      });
+      return created;
     });
     return NextResponse.json({ data: version }, { status: 201 });
   } catch {
