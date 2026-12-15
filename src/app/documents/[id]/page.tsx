@@ -10,7 +10,7 @@ type Reference = { id: string; sourceTitle: string; issuer: string | null; sourc
 type Approval = { id: string; sequence: number; state: string; responsibleUnit: Unit | null; assignee: { displayName: string } | null; decisionNote: string | null };
 type Audit = { id: string; action: string; actorId: string | null; details: unknown; createdAt: string };
 type RetentionEvent = { id: string; category: string; triggerDate: string | null; reviewDate: string | null; disposition: string | null; decision: string | null; createdAt: string };
-type Doc = { id: string; recordNumber: string; title: string; documentType: string; documentCode: string | null; decimalFolderCode: string | null; subfolderName: string | null; description: string | null; status: string; currentVersion: string | null; confidentiality: string; ownerUnit: Unit | null; versions: Version[]; externalReferences: Reference[]; retentionEvents: RetentionEvent[] };
+type Doc = { id: string; recordNumber: string; legacyId: string | null; legacyDocumentCode: string | null; legacyStatus: string | null; legacyOwnerLabel: string | null; legacyResponsibleUnitLabel: string | null; legacyVersionLabel: string | null; legacyDate: string | null; legacyConfidentiality: string | null; legacyRelatedDocuments: string | null; legacyNote: string | null; priority: string | null; title: string; documentType: string; documentCode: string | null; decimalFolderCode: string | null; subfolderName: string | null; description: string | null; status: string; currentVersion: string | null; confidentiality: string; ownerUnit: Unit | null; versions: Version[]; externalReferences: Reference[]; retentionEvents: RetentionEvent[] };
 const labels: Record<string,string> = { PLANNED:"Planlandı", DRAFT:"Taslak", IN_REVIEW:"İncelemede", APPROVED:"Onaylandı", PUBLISHED:"Yürürlükte", SUPERSEDED:"Revize edildi", ARCHIVED:"Arşiv", WITHDRAWN:"Yürürlükten kaldırıldı" };
 const next: Record<string,string[]> = { PLANNED:["DRAFT"], DRAFT:["IN_REVIEW"], IN_REVIEW:["DRAFT","APPROVED"], APPROVED:["IN_REVIEW","PUBLISHED"], PUBLISHED:["SUPERSEDED","ARCHIVED","WITHDRAWN"], SUPERSEDED:["ARCHIVED"] };
 
@@ -72,6 +72,22 @@ export default function DocumentDetail() {
       <div className="detail-grid"><Info label="Doküman kodu" value={doc.documentCode || "Atanmamış"} /><Info label="Desimal klasör" value={doc.decimalFolderCode || "—"} /><Info label="Alt klasör" value={doc.subfolderName || "—"} /><Info label="Güncel sürüm" value={doc.currentVersion || "Henüz eklenmedi"} /><Info label="Gizlilik" value={doc.confidentiality} /><Info label="Sorumlu birim" value={doc.ownerUnit?.name || "Atanmamış"} /></div>
       <p className="detail-description">{doc.description || "Açıklama eklenmemiş."}</p>
     </section>
+    {doc.legacyId && <section className="panel detail-panel"><div className="panel-head"><div><h3>Eski envanter kaydı</h3><p>Kaynak çalışma kitabından korunan bilgiler · {doc.legacyId}</p></div><span className="status">Aktarım kaynağı</span></div>
+      <div className="detail-grid">
+        <Info label="Kaynak envanter kodu" value={doc.legacyDocumentCode || "Kod belirtilmemiş"} />
+        <Info label="Resmî doküman kodu" value={doc.documentCode || "Henüz resmî kod atanmamış"} />
+        <Info label="Kaynak durum" value={doc.legacyStatus || "—"} />
+        <Info label="Öncelik" value={doc.priority || "—"} />
+        <Info label="Kaynak sürüm" value={doc.legacyVersionLabel || "—"} />
+        <Info label="Kaynak tarih" value={doc.legacyDate ? new Date(doc.legacyDate).toLocaleDateString("tr-TR") : "—"} />
+        <Info label="Kaynak doküman sahibi" value={doc.legacyOwnerLabel || "—"} />
+        <Info label="Kaynak sorumlu birim etiketi" value={doc.legacyResponsibleUnitLabel || "—"} />
+        <Info label="Kaynak gizlilik" value={doc.legacyConfidentiality || "—"} />
+      </div>
+      {doc.legacyRelatedDocuments && <p className="detail-description">İlişkili kayıt / süreç: {doc.legacyRelatedDocuments}</p>}
+      {doc.legacyNote && <p className="detail-description">Kaynak notu: {doc.legacyNote}</p>}
+      <p className="form-hint">Kaynak envanter alanları değişmeden saklanır. Sorumlu birim eşlemesi ayrıca yapılır; öneri niteliğindeki kodlar resmî doküman kodu olarak kullanılmaz.</p>
+    </section>}
     <section className="panel detail-panel"><div className="panel-head"><div><h3>Yaşam döngüsü</h3><p>İzin verilen durum geçişleri</p></div></div><div className="action-row">
       {(next[doc.status] || []).map(s=><button key={s} disabled={busy} className="primary" onClick={()=>void send("/api/documents/"+doc.id,{action:"TRANSITION",status:s},"PATCH")}>{s==="DRAFT"?"Hazırlığa başla":s==="IN_REVIEW"?"İncelemeye gönder":s==="APPROVED"?"Onayla":s==="PUBLISHED"?"Yayımla":s==="SUPERSEDED"?"Revize edildi olarak işaretle":s==="ARCHIVED"?"Arşivle":s==="WITHDRAWN"?"Yürürlükten kaldır":"Taslağa döndür"}</button>)}
       {!next[doc.status]?.length && <span className="muted-note">Bu durumdan başka bir duruma geçiş tanımlı değil.</span>}
