@@ -3,6 +3,24 @@ import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const unit = await prisma.orgUnit.findUnique({
+      where: { id },
+      include: {
+        parent: { select: { id: true, code: true, name: true } },
+        children: { select: { id: true, code: true, name: true, isActive: true } },
+        history: { orderBy: { changedAt: "desc" }, take: 100 }
+      }
+    });
+    if (!unit) return NextResponse.json({ error: "Birim bulunamadı." }, { status: 404 });
+    return NextResponse.json({ data: unit });
+  } catch {
+    return NextResponse.json({ error: "Birim geçmişi alınamadı." }, { status: 503 });
+  }
+}
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
@@ -36,6 +54,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       data.parentId = parentId;
     }
     if (typeof body.isActive === "boolean") {
+      if (body.isActive === true && before.parentId) {
+        const parent = await prisma.orgUnit.findUnique({ where: { id: before.parentId }, select: { isActive: true } });
+        if (!parent?.isActive) return NextResponse.json({ error: "Önce üst birimi yeniden etkinleştirin." }, { status: 409 });
+      }
       if (body.isActive === false) {
         const activeChildren = await prisma.orgUnit.count({ where: { parentId: id, isActive: true } });
         if (activeChildren > 0) return NextResponse.json({ error: "Önce bu birimin aktif alt birimlerini yeniden konumlandırın veya pasifleştirin." }, { status: 409 });
