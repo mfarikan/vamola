@@ -22,8 +22,19 @@ export async function POST(request: Request) {
     const code = typeof body.code === "string" ? body.code.trim() : "";
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!code || !name) return NextResponse.json({ error: "Birim kodu ve adı zorunludur." }, { status: 400 });
-    const unit = await prisma.orgUnit.create({ data: { code, name, parentId: body.parentId || null } });
-    await prisma.auditEvent.create({ data: { entityType: "OrgUnit", entityId: unit.id, action: "CREATED", details: { code, name } } });
+    const parentId = typeof body.parentId === "string" && body.parentId ? body.parentId : null;
+    if (parentId) {
+      const parent = await prisma.orgUnit.findFirst({ where: { id: parentId, isActive: true }, select: { id: true } });
+      if (!parent) return NextResponse.json({ error: "Üst birim bulunamadı veya aktif değil." }, { status: 400 });
+    }
+    const unit = await prisma.$transaction(async tx => {
+      const created = await tx.orgUnit.create({ data: { code, name, parentId } });
+      await tx.orgUnitHistory.create({
+        data: { unitId: created.id, action: "CREATED", newName: name, newCode: code, newParentId: parentId, note: "Birim oluşturuldu." }
+      });
+      await tx.auditEvent.create({ data: { entityType: "OrgUnit", entityId: created.id, action: "CREATED", details: { code, name, parentId } } });
+      return created;
+    });
     return NextResponse.json({ data: unit }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Birim oluşturulamadı. Birim kodunun benzersiz olduğunu kontrol edin." }, { status: 409 });
