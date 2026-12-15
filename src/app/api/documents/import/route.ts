@@ -113,7 +113,7 @@ export async function POST(request: Request) {
         confidentiality: "INTERNAL",
         legacyRelatedDocuments: str(row.relatedDocuments) || null,
         legacyNote: str(row.note) || null,
-        legacyData: row as object
+        legacyData: JSON.parse(JSON.stringify(row))
       };
     });
 
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
           data: {
             recordNumber: "VAM-REC-" + randomUUID().slice(0, 12).toUpperCase(),
             ...row
-          }
+          } as never
         });
         await tx.auditEvent.create({
           data: {
