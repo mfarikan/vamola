@@ -22,6 +22,8 @@ export default function DocumentDetail() {
   const [audit,setAudit] = useState<Audit[]>([]);
   const [decisionNotes,setDecisionNotes] = useState<Record<string,string>>({});
   const [showRetention,setShowRetention] = useState(false);
+  const [editingMetadata,setEditingMetadata] = useState(false);
+  const [metadataForm,setMetadataForm] = useState({title:"",documentType:"",documentCode:"",decimalFolderCode:"",subfolderName:"",description:"",confidentiality:"INTERNAL",ownerUnitId:""});
   const [retentionForm,setRetentionForm] = useState({category:"",triggerDate:"",reviewDate:"",disposition:"",decision:""});
   const [approvalForm,setApprovalForm] = useState({ responsibleUnitId: "", sequence: "1" });
   const [showApproval,setShowApproval] = useState(false);
@@ -38,6 +40,7 @@ export default function DocumentDetail() {
       const dj=await d.json(), uj=await u.json(), aj=await a.json(), hj=await h.json();
       if(!d.ok) throw new Error(dj.error || "Doküman yüklenemedi.");
       setDoc(dj.data); setUnits(uj.data || []); setApprovals(aj.data || []); setAudit(hj.data || []);
+      setMetadataForm({title:dj.data.title,documentType:dj.data.documentType,documentCode:dj.data.documentCode || "",decimalFolderCode:dj.data.decimalFolderCode || "",subfolderName:dj.data.subfolderName || "",description:dj.data.description || "",confidentiality:dj.data.confidentiality || "INTERNAL",ownerUnitId:dj.data.ownerUnitId || ""});
     } catch(e) { setError(e instanceof Error ? e.message : "Kayıt yüklenemedi."); }
   }
   useEffect(()=>{void load();},[params.id]);
@@ -57,7 +60,15 @@ export default function DocumentDetail() {
     <div className="detail-top"><Link href="/">← Doküman siciline dön</Link><span className={"status "+doc.status.toLowerCase()}>{labels[doc.status] || doc.status}</span></div>
     {error && <div className="alert">{error}</div>}
     <header className="detail-header"><span className="eyebrow">{doc.recordNumber}</span><h1>{doc.title}</h1><p>{doc.documentType} · {doc.ownerUnit?.name || "Sorumlu birim atanmamış"}</p></header>
-    <section className="panel detail-panel"><div className="panel-head"><div><h3>Doküman bilgileri</h3><p>Kimlik, sınıflandırma ve sorumluluk</p></div></div>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>Doküman bilgileri</h3><p>Kimlik, sınıflandırma ve sorumluluk</p></div><button className="subtle" onClick={()=>setEditingMetadata(!editingMetadata)}>{editingMetadata?"Düzenlemeyi kapat":"Bilgileri düzenle"}</button></div>
+      {editingMetadata && <form className="inline-form" onSubmit={e=>{e.preventDefault();void send("/api/documents/"+doc.id,metadataForm,"PATCH").then(ok=>{if(ok)setEditingMetadata(false);});}}>
+        <label>Doküman adı<input required value={metadataForm.title} onChange={e=>setMetadataForm({...metadataForm,title:e.target.value})}/></label>
+        <div className="form-grid"><label>Doküman türü<input required value={metadataForm.documentType} onChange={e=>setMetadataForm({...metadataForm,documentType:e.target.value})}/></label><label>Sorumlu birim<select value={metadataForm.ownerUnitId} onChange={e=>setMetadataForm({...metadataForm,ownerUnitId:e.target.value})}><option value="">Atanmamış</option>{units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label></div>
+        <div className="form-grid"><label>Mevcut doküman kodu<input value={metadataForm.documentCode} onChange={e=>setMetadataForm({...metadataForm,documentCode:e.target.value})}/></label><label>Desimal klasör kodu<input value={metadataForm.decimalFolderCode} onChange={e=>setMetadataForm({...metadataForm,decimalFolderCode:e.target.value})}/></label></div>
+        <div className="form-grid"><label>Alt klasör adı<input value={metadataForm.subfolderName} onChange={e=>setMetadataForm({...metadataForm,subfolderName:e.target.value})}/></label><label>Gizlilik<select value={metadataForm.confidentiality} onChange={e=>setMetadataForm({...metadataForm,confidentiality:e.target.value})}><option value="PUBLIC">Açık</option><option value="INTERNAL">Kurum içi</option><option value="CONFIDENTIAL">Gizli</option><option value="RESTRICTED">Kısıtlı erişim</option></select></label></div>
+        <label>Açıklama<textarea rows={3} value={metadataForm.description} onChange={e=>setMetadataForm({...metadataForm,description:e.target.value})}/></label>
+        <button className="primary" disabled={busy}>Değişiklikleri kaydet</button>
+      </form>}
       <div className="detail-grid"><Info label="Doküman kodu" value={doc.documentCode || "Atanmamış"} /><Info label="Desimal klasör" value={doc.decimalFolderCode || "—"} /><Info label="Alt klasör" value={doc.subfolderName || "—"} /><Info label="Güncel sürüm" value={doc.currentVersion || "Henüz eklenmedi"} /><Info label="Gizlilik" value={doc.confidentiality} /><Info label="Sorumlu birim" value={doc.ownerUnit?.name || "Atanmamış"} /></div>
       <p className="detail-description">{doc.description || "Açıklama eklenmemiş."}</p>
     </section>
