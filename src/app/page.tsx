@@ -263,7 +263,7 @@ export default function Home() {
 }
 
 function parseDelimited(input:string):string[][] {
-  input=input.replace(/^\\uFEFF/,"");
+  input=input.replace(/^\uFEFF/,"");
   const firstLine=input.split(/\r?\n/,1)[0] || "";
   const delimiter=(firstLine.match(/;/g)||[]).length>(firstLine.match(/,/g)||[]).length?";":",";
   const rows:string[][]=[]; let row:string[]=[]; let field=""; let quoted=false;
