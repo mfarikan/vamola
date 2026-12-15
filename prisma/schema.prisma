@@ -17,7 +17,7 @@ enum DocumentStatus {
   WITHDRAWN
 }
 
-enum SourceType {
+enum ApprovalState {\n  PENDING\n  APPROVED\n  REJECTED\n  CANCELLED\n}\n\nenum SourceType {
   INTERNAL
   EXTERNAL
 }
@@ -109,4 +109,77 @@ model AuditEvent {
   createdAt   DateTime @default(now())
 
   @@index([entityType, entityId, createdAt])
+}
+
+model UserAccount {
+  id          String               @id @default(cuid())
+  email       String               @unique
+  displayName String
+  isActive    Boolean              @default(true)
+  memberships UserUnitMembership[]
+  approvals   ApprovalTask[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model UserUnitMembership {
+  id        String     @id @default(cuid())
+  userId    String
+  unitId    String
+  role      String
+  validFrom DateTime   @default(now())
+  validTo   DateTime?
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit      OrgUnit    @relation(fields: [unitId], references: [id])
+  @@index([userId, validTo])
+  @@index([unitId, validTo])
+}
+
+model OrgUnitHistory {
+  id        String   @id @default(cuid())
+  unitId    String
+  action    String
+  oldName   String?
+  newName   String?
+  oldCode   String?
+  newCode   String?
+  oldParentId String?
+  newParentId String?
+  changedAt DateTime @default(now())
+  note      String?
+  unit      OrgUnit  @relation(fields: [unitId], references: [id])
+  @@index([unitId, changedAt])
+}
+
+model ApprovalTask {
+  id          String         @id @default(cuid())
+  documentId  String
+  assigneeId  String?
+  responsibleUnitId String?
+  sequence    Int            @default(1)
+  state       ApprovalState  @default(PENDING)
+  decisionNote String?
+  dueAt       DateTime?
+  decidedAt   DateTime?
+  document    Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  assignee    UserAccount?   @relation(fields: [assigneeId], references: [id])
+  createdAt   DateTime       @default(now())
+  @@index([documentId, sequence])
+  @@index([assigneeId, state])
+  @@index([responsibleUnitId, state])
+}
+
+model RetentionEvent {
+  id          String   @id @default(cuid())
+  documentId  String
+  category    String
+  triggerDate DateTime?
+  reviewDate  DateTime?
+  disposition String?
+  decision    String?
+  decidedBy   String?
+  createdAt   DateTime @default(now())
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  @@index([documentId, createdAt])
+  @@index([reviewDate])
 }
