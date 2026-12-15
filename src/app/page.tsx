@@ -121,6 +121,7 @@ export default function Home() {
         const date=data["Tarih"] || "";
         const dateMatch=date.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
         return {
+          ...data,
           legacyId:data["Kayıt No"],
           documentCode:data["Doküman Kodu"],
           title:data["Doküman Adı"],
