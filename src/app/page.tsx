@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 type Unit = { id: string; code: string; name: string; parentId?: string | null; isActive?: boolean };
 type DocumentRow = {
   id: string; recordNumber: string; legacyId: string | null; title: string; documentType: string;
-  documentCode: string | null; decimalFolderCode: string | null;
+  documentCode: string | null; legacyDocumentCode: string | null; decimalFolderCode: string | null;
   status: string; updatedAt: string; ownerUnit: Unit | null;
 };
 const statusLabels: Record<string, string> = {
@@ -57,7 +57,7 @@ export default function Home() {
   useEffect(() => { void refresh(); }, []);
 
   const filtered = useMemo(() => documents.filter(d =>
-    [d.title, d.recordNumber, d.legacyId || "", d.documentCode || "", d.ownerUnit?.name || ""].join(" ").toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr"))
+    [d.title, d.recordNumber, d.legacyId || "", d.documentCode || "", d.legacyDocumentCode || "", d.ownerUnit?.name || ""].join(" ").toLocaleLowerCase("tr").includes(query.toLocaleLowerCase("tr"))
   ), [documents, query]);
 
   const counts = useMemo(() => ({
