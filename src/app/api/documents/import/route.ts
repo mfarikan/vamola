@@ -125,7 +125,10 @@ export async function POST(request: Request) {
       ownerUnitMappings: prepared.filter(row => !row.ownerUnitId && row.legacyResponsibleUnitLabel).map(row => ({
         legacyId: row.legacyId,
         sourceLabel: row.legacyResponsibleUnitLabel,
-        exactUnitMatch: units.find(unit => unit.name === row.legacyResponsibleUnitLabel) || null
+        matchingUnitCount: units.filter(unit => unit.name === row.legacyResponsibleUnitLabel).length,
+        exactUnitMatch: units.filter(unit => unit.name === row.legacyResponsibleUnitLabel).length === 1
+          ? units.find(unit => unit.name === row.legacyResponsibleUnitLabel) || null
+          : null
       })),
       codeHandling: {
         confirmedCodes: Array.from(confirmedCodes),
