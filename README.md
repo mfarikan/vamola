@@ -1,34 +1,54 @@
 # VAMOLA Doküman ve Kayıt Yönetim Sistemi
 
-VAMOLA'nın kendi ürettiği kurumsal, yönetsel, operasyonel, ürün, teknik, akademik ve eğitim dokümanlarını uçtan uca yönetmek; dış kaynaklı dokümanları referans olarak ilişkilendirmek için geliştirilen bağımsız web uygulaması.
+VAMOLA'nın kendi ürettiği kurumsal, yönetsel, operasyonel, ürün, teknik, akademik ve eğitim dokümanlarını uçtan uca yönetmek; dış kaynaklı dokümanları sahiplenmeden referans olarak ilişkilendirmek için geliştirilen bağımsız web uygulaması.
 
-## Geliştirme ortamı
+## Teknoloji
 
 - Next.js 15 / React 19
 - TypeScript
 - Prisma ORM
 - PostgreSQL
+- Node.js 20+
 
-## Çalıştırma
+## Yerel geliştirme
 
-1. Node.js 20 veya üzerini kurun.
-2. Bağımlılıkları yükleyin: `npm install`
-3. `.env.example` dosyasını `.env` olarak kopyalayıp PostgreSQL bağlantısını girin.
-4. Prisma istemcisini üretin: `npm run db:generate`
-5. Veritabanı şemasını uygulayın: `npm run db:push`
-6. Geliştirme sunucusunu başlatın: `npm run dev`
+1. Bağımlılıkları yükleyin: `npm install`
+2. `.env.example` dosyasını `.env` olarak kopyalayın ve PostgreSQL bağlantısını tanımlayın.
+3. Prisma istemcisini üretin: `npm run db:generate`
+4. Geliştirme veritabanını eşitleyin: `npm run db:push`
+5. Uygulamayı başlatın: `npm run dev`
 
 Uygulama varsayılan olarak http://localhost:3000 adresinde açılır.
 
-## İlk geliştirme dilimi
+## Mevcut geliştirme kapsamı
 
-- Doküman kayıt ekranı ve arama
-- Sistem kayıt numarası üretimi
-- Birim bazlı doküman sahipliği
-- Organizasyon birimleri için veri modeli
-- Doküman sürümleri, dış kaynak referansları ve denetim olayları için veri modeli
-- Doküman ve birim kayıt API uçları
+- Merkezi doküman sicili, kayıt numarası ve arama
+- Doküman metadata düzenleme ve sınıflandırma alanları
+- Doküman yaşam döngüsü ve izinli durum geçişleri
+- Birim bazlı sorumluluk, organizasyon birimi ekleme/düzenleme/pasifleştirme/yeniden etkinleştirme ve değişiklik geçmişi
+- Birim sorumluluğunda inceleme ve onay görevleri; sıralı onay kararı
+- Sürüm kaydı, dış kaynak referansları ve doküman bazlı denetim geçmişi
+- Saklama/tasfiye takip kayıtları (kurumsal süre veya mevzuat varsayımı olmadan)
+- Eski envanter kaydı, önerilen kod, kaynak durum ve diğer alanları koruyan aktarım ön izlemesi ve onaylı CSV aktarımı
 
-## Güvenlik notu
+## Mevcut envanterin aktarılması
 
-Bu sürüm geliştirme temelidir. Kimlik doğrulama, ayrıntılı rol/yetki kontrolü, dosya depolama, onay iş akışları, dış kaynak referans ekranı ve üretim ortamı güvenlik sertleştirmesi tamamlanmadan internete açık üretim ortamında kullanılmamalıdır. Gerçek VAMOLA dokümanları ve kişisel veriler bu geliştirme sürümüne aktarılmamalıdır.
+1. `VAMOLA_DOKUMAN_ENVANTERI_v1.2.xlsx` dosyasını Excel'de açın.
+2. **Doküman Envanteri** sayfasını CSV UTF-8 biçiminde dışa aktarın.
+3. Uygulamada **Envanter aktar** alanından CSV dosyasını seçin.
+4. Ön izleme sonuçlarını ve hatalı satırları inceleyin; onaylamadan kayıtlar veritabanına yazılmaz.
+
+Aktarım, ENV-001–ENV-061 envanter kimliklerini ayrı bir eski kayıt alanında korur. Kaynakta bulunan doküman kodları da saklanır; yalnızca daha önce resmî olduğu doğrulanmış ENV-001, ENV-002 ve ENV-003 kodları resmî doküman kodu alanına alınır. Diğerleri eski envanter önerisi olarak tutulur. Kaynak birim etiketleri otomatik olarak sorumlu birime çevrilmez; eşleştirme ayrıca gözden geçirilmelidir. Kaynak satırın tamamı denetim/provenans amacıyla JSON olarak saklanır.
+
+## Üretim öncesi zorunlu işler
+
+Bu uygulama henüz üretim ortamına hazır değildir. Gerçek kayıtları veya kişisel verileri yüklemeyin.
+
+- Kimlik doğrulama, MFA ve rol/birim tabanlı sunucu tarafı yetkilendirme
+- Güvenli dosya yükleme ve kalıcı nesne depolama (S3 uyumlu veya eşdeğer)
+- Üretim veritabanı, kontrollü migration planı, yedekleme ve geri yükleme testi
+- Mevcut dokümanların dosya/sürüm doğrulaması ve 61 kayıtlık envanter aktarımının kontrollü kabulü
+- KVKK ve ilgili sözleşmesel/kurumsal yükümlülükler için güvenlik ve veri koruma değerlendirmesi
+- Güvenlik testleri, bağımlılık denetimi ve üretim dağıtımı
+
+API uçları bu geliştirme aşamasında henüz oturum/rol denetimiyle korunmuyor. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
