@@ -23,6 +23,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const body = await request.json();
     const category = typeof body.category === "string" ? body.category.trim() : "";
+    const parseDate = (value: unknown) => {
+      if (!value) return null;
+      const parsed = new Date(String(value));
+      return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+    };
+    const triggerDate = parseDate(body.triggerDate);
+    const reviewDate = parseDate(body.reviewDate);
+    if (triggerDate === undefined || reviewDate === undefined) {
+      return NextResponse.json({ error: "Tarih alanları geçerli bir tarih olmalıdır." }, { status: 400 });
+    }
     if (!category) return NextResponse.json({ error: "Saklama kategorisi belirtilmelidir." }, { status: 400 });
     const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
@@ -30,8 +40,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       data: {
         documentId: id,
         category,
-        triggerDate: body.triggerDate ? new Date(body.triggerDate) : null,
-        reviewDate: body.reviewDate ? new Date(body.reviewDate) : null,
+        triggerDate,
+        reviewDate,
         disposition: typeof body.disposition === "string" ? body.disposition.trim() || null : null,
         decision: typeof body.decision === "string" ? body.decision.trim() || null : null,
         decidedBy: typeof body.decidedBy === "string" ? body.decidedBy.trim() || null : null
