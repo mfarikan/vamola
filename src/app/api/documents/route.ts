@@ -34,6 +34,10 @@ export async function POST(request: NextRequest) {
     const documentType = typeof body.documentType === "string" ? body.documentType.trim() : "";
     if (!title || !documentType) return NextResponse.json({ error: "Doküman adı ve türü zorunludur." }, { status: 400 });
 
+    if (body.ownerUnitId) {
+      const owner = await prisma.orgUnit.findFirst({ where: { id: body.ownerUnitId, isActive: true }, select: { id: true } });
+      if (!owner) return NextResponse.json({ error: "Seçilen sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
+    }
     const document = await prisma.document.create({
       data: {
         recordNumber: `VAM-REC-${randomUUID().slice(0, 12).toUpperCase()}`,
