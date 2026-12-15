@@ -55,6 +55,15 @@ export default function Home() {
     published: documents.filter(d => d.status === "PUBLISHED").length
   }), [documents]);
 
+  async function deactivateUnit(unit: Unit) {
+    if (!window.confirm(`“${unit.name}” birimini pasifleştirmek istiyor musunuz? Geçmiş kayıtları korunur.`)) return;
+    setError("");
+    try {
+      const response = await fetch(`/api/units/${unit.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive: false, note: "Birim yönetim ekranından pasifleştirildi." }) });
+      const result = await response.json(); if (!response.ok) throw new Error(result.error || "Birim güncellenemedi."); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Birim güncellenemedi."); }
+  }
+
   async function createUnit(event: React.FormEvent) {
     event.preventDefault(); setSaving(true); setError("");
     try {
@@ -131,7 +140,7 @@ export default function Home() {
 
         <section className="panel units-panel" id="units">
           <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span><button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button></div></div>
-          {units.length ? <div className="unit-list">{units.map(u => <div className="unit-chip" key={u.id}><b>{u.code}</b><span>{u.name}</span></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
+          {units.length ? <div className="unit-list">{units.map(u => <div className="unit-chip" key={u.id}><b>{u.code}</b><span>{u.name}</span><button className="unit-disable" title="Birimi pasifleştir" onClick={() => void deactivateUnit(u)}>×</button></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
         </section>
         <footer>VAMOLA · Doküman ve Kayıt Yönetim Sistemi <span>İlk geliştirme sürümü</span></footer>
       </section>
