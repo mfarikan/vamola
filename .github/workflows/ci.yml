@@ -18,3 +18,6 @@ jobs:
       - run: npm install
       - run: npx prisma generate
       - run: npx tsc --noEmit
+      - run: npm run build
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=public
