@@ -117,9 +117,10 @@ export async function POST(request: Request) {
       };
     });
 
+    const invalidRows = new Set(issues.map(issue => issue.row));
     const preview = {
       total: rows.length,
-      valid: rows.length - issues.length,
+      valid: rows.length - invalidRows.size,
       issues,
       ownerUnitMappings: prepared.filter(row => !row.ownerUnitId && row.legacyResponsibleUnitLabel).map(row => ({
         legacyId: row.legacyId,
