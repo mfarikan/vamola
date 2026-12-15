@@ -21,7 +21,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       include: {
         ownerUnit: true,
         versions: { orderBy: { createdAt: "desc" } },
-        externalReferences: { orderBy: { createdAt: "desc" } }
+        externalReferences: { orderBy: { createdAt: "desc" } },
+        retentionEvents: { orderBy: { createdAt: "desc" } }
       }
     });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
