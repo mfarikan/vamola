@@ -11,8 +11,8 @@ type Approval = { id: string; sequence: number; state: string; responsibleUnit: 
 type Audit = { id: string; action: string; actorId: string | null; details: unknown; createdAt: string };
 type RetentionEvent = { id: string; category: string; triggerDate: string | null; reviewDate: string | null; disposition: string | null; decision: string | null; createdAt: string };
 type Doc = { id: string; recordNumber: string; title: string; documentType: string; documentCode: string | null; decimalFolderCode: string | null; subfolderName: string | null; description: string | null; status: string; currentVersion: string | null; confidentiality: string; ownerUnit: Unit | null; versions: Version[]; externalReferences: Reference[]; retentionEvents: RetentionEvent[] };
-const labels: Record<string,string> = { DRAFT:"Taslak", IN_REVIEW:"İncelemede", APPROVED:"Onaylandı", PUBLISHED:"Yürürlükte", SUPERSEDED:"Revize edildi", ARCHIVED:"Arşiv", WITHDRAWN:"Yürürlükten kaldırıldı" };
-const next: Record<string,string[]> = { DRAFT:["IN_REVIEW"], IN_REVIEW:["DRAFT","APPROVED"], APPROVED:["IN_REVIEW","PUBLISHED"], PUBLISHED:["SUPERSEDED","ARCHIVED","WITHDRAWN"], SUPERSEDED:["ARCHIVED"] };
+const labels: Record<string,string> = { PLANNED:"Planlandı", DRAFT:"Taslak", IN_REVIEW:"İncelemede", APPROVED:"Onaylandı", PUBLISHED:"Yürürlükte", SUPERSEDED:"Revize edildi", ARCHIVED:"Arşiv", WITHDRAWN:"Yürürlükten kaldırıldı" };
+const next: Record<string,string[]> = { PLANNED:["DRAFT"], DRAFT:["IN_REVIEW"], IN_REVIEW:["DRAFT","APPROVED"], APPROVED:["IN_REVIEW","PUBLISHED"], PUBLISHED:["SUPERSEDED","ARCHIVED","WITHDRAWN"], SUPERSEDED:["ARCHIVED"] };
 
 export default function DocumentDetail() {
   const params = useParams<{id:string}>();
@@ -73,7 +73,7 @@ export default function DocumentDetail() {
       <p className="detail-description">{doc.description || "Açıklama eklenmemiş."}</p>
     </section>
     <section className="panel detail-panel"><div className="panel-head"><div><h3>Yaşam döngüsü</h3><p>İzin verilen durum geçişleri</p></div></div><div className="action-row">
-      {(next[doc.status] || []).map(s=><button key={s} disabled={busy} className="primary" onClick={()=>void send("/api/documents/"+doc.id,{action:"TRANSITION",status:s},"PATCH")}>{s==="IN_REVIEW"?"İncelemeye gönder":s==="APPROVED"?"Onayla":s==="PUBLISHED"?"Yayımla":s==="SUPERSEDED"?"Revize edildi olarak işaretle":s==="ARCHIVED"?"Arşivle":s==="WITHDRAWN"?"Yürürlükten kaldır":"Taslağa döndür"}</button>)}
+      {(next[doc.status] || []).map(s=><button key={s} disabled={busy} className="primary" onClick={()=>void send("/api/documents/"+doc.id,{action:"TRANSITION",status:s},"PATCH")}>{s==="DRAFT"?"Hazırlığa başla":s==="IN_REVIEW"?"İncelemeye gönder":s==="APPROVED"?"Onayla":s==="PUBLISHED"?"Yayımla":s==="SUPERSEDED"?"Revize edildi olarak işaretle":s==="ARCHIVED"?"Arşivle":s==="WITHDRAWN"?"Yürürlükten kaldır":"Taslağa döndür"}</button>)}
       {!next[doc.status]?.length && <span className="muted-note">Bu durumdan başka bir duruma geçiş tanımlı değil.</span>}
     </div></section>
     <section className="panel detail-panel"><div className="panel-head"><div><h3>İnceleme ve onay görevleri</h3><p>Kişi işlemleri, kurumsal birim sorumluluğu altında izlenir</p></div><button className="subtle" onClick={()=>setShowApproval(!showApproval)}>＋ Görev ata</button></div>
