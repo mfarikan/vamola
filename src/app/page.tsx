@@ -21,6 +21,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [busyDocument, setBusyDocument] = useState("");
   const [form, setForm] = useState({ title: "", documentType: "Politika", documentCode: "", decimalFolderCode: "", ownerUnitId: "" });
 
   async function refresh() {
@@ -51,6 +52,21 @@ export default function Home() {
     review: documents.filter(d => d.status === "IN_REVIEW").length,
     published: documents.filter(d => d.status === "PUBLISHED").length
   }), [documents]);
+
+  async function transitionDocument(document: DocumentRow) {
+    const next: Record<string, string> = { DRAFT: "IN_REVIEW", IN_REVIEW: "APPROVED", APPROVED: "PUBLISHED" };
+    const target = next[document.status];
+    if (!target) return;
+    setBusyDocument(document.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/documents/${document.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "TRANSITION", status: target }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Durum güncellenemedi.");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Durum güncellenemedi."); }
+    finally { setBusyDocument(""); }
+  }
 
   async function createDocument(event: React.FormEvent) {
     event.preventDefault();
@@ -96,8 +112,8 @@ export default function Home() {
         <section className="panel" id="documents">
           <div className="panel-head"><div><h3>Doküman kayıtları</h3><p>Kurumsal doküman sicili</p></div><button className="subtle" onClick={() => void refresh()}>↻ Yenile</button></div>
           <div className="toolbar"><div className="search"><span>⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Ad, kayıt no, kod veya birim ara..." /></div><span className="result-count">{filtered.length} kayıt</span></div>
-          <div className="table-wrap"><table><thead><tr><th>KAYIT NO / DOKÜMAN</th><th>TÜR</th><th>SORUMLU BİRİM</th><th>DESİMAL KOD</th><th>DURUM</th></tr></thead><tbody>
-            {loading ? <tr><td colSpan={5} className="empty">Kayıtlar yükleniyor…</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="empty">Henüz doküman kaydı yok. İlk kaydı oluşturabilirsiniz.</td></tr> : filtered.map(d => <tr key={d.id}><td><b>{d.title}</b><small>{d.recordNumber}{d.documentCode ? " · " + d.documentCode : ""}</small></td><td>{d.documentType}</td><td>{d.ownerUnit?.name || "Atanmamış"}</td><td>{d.decimalFolderCode || "—"}</td><td><span className={"status " + d.status.toLowerCase()}>{statusLabels[d.status] || d.status}</span></td></tr>)}
+          <div className="table-wrap"><table><thead><tr><th>KAYIT NO / DOKÜMAN</th><th>TÜR</th><th>SORUMLU BİRİM</th><th>DESİMAL KOD</th><th>DURUM</th><th>İŞLEM</th></tr></thead><tbody>
+            {loading ? <tr><td colSpan={6} className="empty">Kayıtlar yükleniyor…</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="empty">Henüz doküman kaydı yok. İlk kaydı oluşturabilirsiniz.</td></tr> : filtered.map(d => <tr key={d.id}><td><b>{d.title}</b><small>{d.recordNumber}{d.documentCode ? " · " + d.documentCode : ""}</small></td><td>{d.documentType}</td><td>{d.ownerUnit?.name || "Atanmamış"}</td><td>{d.decimalFolderCode || "—"}</td><td><span className={"status " + d.status.toLowerCase()}>{statusLabels[d.status] || d.status}</span></td><td>{["DRAFT","IN_REVIEW","APPROVED"].includes(d.status) ? <button className="row-action" disabled={busyDocument === d.id} onClick={() => void transitionDocument(d)}>{busyDocument === d.id ? "…" : d.status === "DRAFT" ? "İncelemeye gönder" : d.status === "IN_REVIEW" ? "Onayla" : "Yayımla"}</button> : <span className="muted-cell">—</span>}</td></tr>)}
           </tbody></table></div>
         </section>
 
