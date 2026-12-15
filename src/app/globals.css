@@ -9,3 +9,5 @@
 .doc-link{color:#263e47;text-decoration:none}.doc-link:hover{color:#147d78;text-decoration:underline}.unit-actions{display:flex;align-items:center;gap:12px}
 
 .unit-disable{border:0;background:transparent;color:#9aa8ac;font-size:15px;line-height:1;padding:0 2px}.unit-disable:hover{color:#b34e43}
+
+.approval-actions{grid-column:2;display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}.approval-actions input{min-width:180px;flex:1;height:30px;border:1px solid #dfe7e8;border-radius:5px;padding:0 8px;font-size:10px}.reject-action{background:#fff4f1;border-color:#f0d5cf;color:#a44737}.audit-item{grid-template-columns:180px 1fr}.audit-item small{grid-column:2}@media(max-width:650px){.approval-actions,.audit-item small{grid-column:1}.audit-item{grid-template-columns:1fr}}
