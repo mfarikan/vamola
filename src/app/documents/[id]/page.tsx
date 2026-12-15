@@ -7,7 +7,8 @@ import { useParams } from "next/navigation";
 type Unit = { id: string; code: string; name: string };
 type Version = { id: string; versionLabel: string; fileName: string | null; fileUrl: string | null; checksum: string | null; changeNote: string | null; createdAt: string };
 type Reference = { id: string; sourceTitle: string; issuer: string | null; sourceUrl: string | null; sourceVersion: string | null; note: string | null };
-type Approval = { id: string; sequence: number; state: string; responsibleUnit: Unit | null; assignee: { displayName: string } | null; decisionNote: string | null };\ntype Audit = { id: string; action: string; actorId: string | null; details: unknown; createdAt: string };
+type Approval = { id: string; sequence: number; state: string; responsibleUnit: Unit | null; assignee: { displayName: string } | null; decisionNote: string | null };
+type Audit = { id: string; action: string; actorId: string | null; details: unknown; createdAt: string };
 type Doc = { id: string; recordNumber: string; title: string; documentType: string; documentCode: string | null; decimalFolderCode: string | null; subfolderName: string | null; description: string | null; status: string; currentVersion: string | null; confidentiality: string; ownerUnit: Unit | null; versions: Version[]; externalReferences: Reference[] };
 const labels: Record<string,string> = { DRAFT:"Taslak", IN_REVIEW:"İncelemede", APPROVED:"Onaylandı", PUBLISHED:"Yürürlükte", SUPERSEDED:"Revize edildi", ARCHIVED:"Arşiv", WITHDRAWN:"Yürürlükten kaldırıldı" };
 const next: Record<string,string[]> = { DRAFT:["IN_REVIEW"], IN_REVIEW:["DRAFT","APPROVED"], APPROVED:["IN_REVIEW","PUBLISHED"], PUBLISHED:["SUPERSEDED","ARCHIVED","WITHDRAWN"], SUPERSEDED:["ARCHIVED"] };
@@ -16,7 +17,9 @@ export default function DocumentDetail() {
   const params = useParams<{id:string}>();
   const [doc,setDoc] = useState<Doc|null>(null);
   const [units,setUnits] = useState<Unit[]>([]);
-  const [approvals,setApprovals] = useState<Approval[]>([]);\n  const [audit,setAudit] = useState<Audit[]>([]);\n  const [decisionNotes,setDecisionNotes] = useState<Record<string,string>>({});
+  const [approvals,setApprovals] = useState<Approval[]>([]);
+  const [audit,setAudit] = useState<Audit[]>([]);
+  const [decisionNotes,setDecisionNotes] = useState<Record<string,string>>({});
   const [approvalForm,setApprovalForm] = useState({ responsibleUnitId: "", sequence: "1" });
   const [showApproval,setShowApproval] = useState(false);
   const [error,setError] = useState("");
@@ -28,10 +31,10 @@ export default function DocumentDetail() {
 
   async function load() {
     try {
-      const [d,u,a] = await Promise.all([fetch("/api/documents/"+params.id),fetch("/api/units"),fetch("/api/documents/"+params.id+"/approvals")]);
-      const dj=await d.json(), uj=await u.json(), aj=await a.json();
+      const [d,u,a,h] = await Promise.all([fetch("/api/documents/"+params.id),fetch("/api/units"),fetch("/api/documents/"+params.id+"/approvals"),fetch("/api/documents/"+params.id+"/audit")]);
+      const dj=await d.json(), uj=await u.json(), aj=await a.json(), hj=await h.json();
       if(!d.ok) throw new Error(dj.error || "Doküman yüklenemedi.");
-      setDoc(dj.data); setUnits(uj.data || []); setApprovals(aj.data || []); setAudit(hj.data || []);
+      setDoc(dj.data); setUnits(uj.data || []); setApprovals(aj.data || []); setAudit(hj.data || []); setAudit(hj.data || []);
     } catch(e) { setError(e instanceof Error ? e.message : "Kayıt yüklenemedi."); }
   }
   useEffect(()=>{void load();},[params.id]);
@@ -70,6 +73,9 @@ export default function DocumentDetail() {
     <section className="panel detail-panel"><div className="panel-head"><div><h3>Dış kaynaklar</h3><p>İlişkili mevzuat, standart ve referans dokümanlar</p></div><button className="subtle" onClick={()=>setShowRef(!showRef)}>＋ Kaynak ekle</button></div>
       {showRef && <form className="inline-form" onSubmit={e=>{e.preventDefault();void send("/api/documents/"+doc.id+"/references",refForm).then(ok=>{if(ok){setShowRef(false);setRefForm({sourceTitle:"",issuer:"",sourceUrl:"",sourceVersion:"",note:""});}});}}><label>Kaynak başlığı<input required value={refForm.sourceTitle} onChange={e=>setRefForm({...refForm,sourceTitle:e.target.value})}/></label><div className="form-grid"><label>Yayımlayan kurum<input value={refForm.issuer} onChange={e=>setRefForm({...refForm,issuer:e.target.value})}/></label><label>Sürüm / tarih bilgisi<input value={refForm.sourceVersion} onChange={e=>setRefForm({...refForm,sourceVersion:e.target.value})}/></label></div><label>Kaynak URL<input value={refForm.sourceUrl} onChange={e=>setRefForm({...refForm,sourceUrl:e.target.value})}/></label><label>İlişki notu<input value={refForm.note} onChange={e=>setRefForm({...refForm,note:e.target.value})}/></label><button className="primary" disabled={busy}>Referansı kaydet</button></form>}
       {doc.externalReferences.length ? <div className="record-list">{doc.externalReferences.map(r=><div className="record-item" key={r.id}><b>{r.sourceTitle}</b><span>{r.issuer || "Yayımlayan belirtilmedi"} · {r.sourceVersion || "Sürüm belirtilmedi"}</span><small>{r.note || ""}</small>{r.sourceUrl && <a href={r.sourceUrl} target="_blank" rel="noreferrer">Kaynağı aç ↗</a>}</div>)}</div> : <p className="muted-note">Henüz dış kaynak eklenmedi.</p>}
+    </section>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>İşlem geçmişi</h3><p>Bu doküman üzerinde kaydedilen sistem olayları</p></div><span className="result-count">{audit.length} kayıt</span></div>
+      {audit.length ? <div className="record-list">{audit.map(event=><div className="record-item audit-item" key={event.id}><b>{event.action.replaceAll("_"," ")}</b><span>{event.actorId ? "İşlemi yapan: "+event.actorId : "Sistem işlemi / kullanıcı kimliği kaydedilmemiş"}</span><small>{new Date(event.createdAt).toLocaleString("tr-TR")}</small></div>)}</div> : <p className="muted-note">Henüz işlem geçmişi bulunmuyor.</p>}
     </section>
   </main>;
 }
