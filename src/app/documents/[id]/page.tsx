@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+
+type Unit = { id: string; code: string; name: string };
+type Version = { id: string; versionLabel: string; fileName: string | null; fileUrl: string | null; checksum: string | null; changeNote: string | null; createdAt: string };
+type Reference = { id: string; sourceTitle: string; issuer: string | null; sourceUrl: string | null; sourceVersion: string | null; note: string | null };
+type Doc = { id: string; recordNumber: string; title: string; documentType: string; documentCode: string | null; decimalFolderCode: string | null; subfolderName: string | null; description: string | null; status: string; currentVersion: string | null; confidentiality: string; ownerUnit: Unit | null; versions: Version[]; externalReferences: Reference[] };
+const labels: Record<string,string> = { DRAFT:"Taslak", IN_REVIEW:"İncelemede", APPROVED:"Onaylandı", PUBLISHED:"Yürürlükte", SUPERSEDED:"Revize edildi", ARCHIVED:"Arşiv", WITHDRAWN:"Yürürlükten kaldırıldı" };
+const next: Record<string,string[]> = { DRAFT:["IN_REVIEW"], IN_REVIEW:["DRAFT","APPROVED"], APPROVED:["IN_REVIEW","PUBLISHED"], PUBLISHED:["SUPERSEDED","ARCHIVED","WITHDRAWN"], SUPERSEDED:["ARCHIVED"] };
+
+export default function DocumentDetail() {
+  const params = useParams<{id:string}>();
+  const [doc,setDoc] = useState<Doc|null>(null);
+  const [units,setUnits] = useState<Unit[]>([]);
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [versionForm,setVersionForm] = useState({versionLabel:"",fileName:"",fileUrl:"",checksum:"",changeNote:""});
+  const [refForm,setRefForm] = useState({sourceTitle:"",issuer:"",sourceUrl:"",sourceVersion:"",note:""});
+  const [showVersion,setShowVersion] = useState(false);
+  const [showRef,setShowRef] = useState(false);
+
+  async function load() {
+    try {
+      const [d,u] = await Promise.all([fetch("/api/documents/"+params.id),fetch("/api/units")]);
+      const dj=await d.json(), uj=await u.json();
+      if(!d.ok) throw new Error(dj.error || "Doküman yüklenemedi.");
+      setDoc(dj.data); setUnits(uj.data || []);
+    } catch(e) { setError(e instanceof Error ? e.message : "Kayıt yüklenemedi."); }
+  }
+  useEffect(()=>{void load();},[params.id]);
+
+  async function send(url:string, body:unknown, method="POST") {
+    setBusy(true); setError("");
+    try {
+      const r=await fetch(url,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const j=await r.json(); if(!r.ok) throw new Error(j.error || "İşlem tamamlanamadı.");
+      await load(); return true;
+    } catch(e) { setError(e instanceof Error ? e.message : "İşlem tamamlanamadı."); return false; }
+    finally { setBusy(false); }
+  }
+  if(!doc) return <main className="detail-shell"><Link href="/">← Genel bakış</Link><p>{error || "Doküman yükleniyor…"}</p></main>;
+
+  return <main className="detail-shell">
+    <div className="detail-top"><Link href="/">← Doküman siciline dön</Link><span className={"status "+doc.status.toLowerCase()}>{labels[doc.status] || doc.status}</span></div>
+    {error && <div className="alert">{error}</div>}
+    <header className="detail-header"><span className="eyebrow">{doc.recordNumber}</span><h1>{doc.title}</h1><p>{doc.documentType} · {doc.ownerUnit?.name || "Sorumlu birim atanmamış"}</p></header>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>Doküman bilgileri</h3><p>Kimlik, sınıflandırma ve sorumluluk</p></div></div>
+      <div className="detail-grid"><Info label="Doküman kodu" value={doc.documentCode || "Atanmamış"} /><Info label="Desimal klasör" value={doc.decimalFolderCode || "—"} /><Info label="Alt klasör" value={doc.subfolderName || "—"} /><Info label="Güncel sürüm" value={doc.currentVersion || "Henüz eklenmedi"} /><Info label="Gizlilik" value={doc.confidentiality} /><Info label="Sorumlu birim" value={doc.ownerUnit?.name || "Atanmamış"} /></div>
+      <p className="detail-description">{doc.description || "Açıklama eklenmemiş."}</p>
+    </section>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>Yaşam döngüsü</h3><p>İzin verilen durum geçişleri</p></div></div><div className="action-row">
+      {(next[doc.status] || []).map(s=><button key={s} disabled={busy} className="primary" onClick={()=>void send("/api/documents/"+doc.id,{action:"TRANSITION",status:s},"PATCH")}>{s==="IN_REVIEW"?"İncelemeye gönder":s==="APPROVED"?"Onayla":s==="PUBLISHED"?"Yayımla":s==="SUPERSEDED"?"Revize edildi olarak işaretle":s==="ARCHIVED"?"Arşivle":s==="WITHDRAWN"?"Yürürlükten kaldır":"Taslağa döndür"}</button>)}
+      {!next[doc.status]?.length && <span className="muted-note">Bu durumdan başka bir duruma geçiş tanımlı değil.</span>}
+    </div></section>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>Sürümler</h3><p>Dosya ve değişiklik geçmişi</p></div><button className="primary" onClick={()=>setShowVersion(!showVersion)}>＋ Sürüm ekle</button></div>
+      {showVersion && <form className="inline-form" onSubmit={e=>{e.preventDefault();void send("/api/documents/"+doc.id+"/versions",versionForm).then(ok=>{if(ok){setShowVersion(false);setVersionForm({versionLabel:"",fileName:"",fileUrl:"",checksum:"",changeNote:""});}});}}><div className="form-grid"><label>Sürüm etiketi<input required value={versionForm.versionLabel} onChange={e=>setVersionForm({...versionForm,versionLabel:e.target.value})} placeholder="Örn. 1.0" /></label><label>Dosya adı<input value={versionForm.fileName} onChange={e=>setVersionForm({...versionForm,fileName:e.target.value})} /></label></div><label>Dosya bağlantısı<input value={versionForm.fileUrl} onChange={e=>setVersionForm({...versionForm,fileUrl:e.target.value})} placeholder="Dosya depolama bağlantısı" /></label><label>Değişiklik notu<input value={versionForm.changeNote} onChange={e=>setVersionForm({...versionForm,changeNote:e.target.value})} /></label><button className="primary" disabled={busy}>Sürümü kaydet</button></form>}
+      {doc.versions.length ? <div className="record-list">{doc.versions.map(v=><div className="record-item" key={v.id}><b>v{v.versionLabel}</b><span>{v.fileName || "Dosya adı belirtilmedi"}</span><small>{new Date(v.createdAt).toLocaleString("tr-TR")} · {v.changeNote || "Değişiklik notu yok"}</small>{v.fileUrl && <a href={v.fileUrl} target="_blank" rel="noreferrer">Dosyayı aç ↗</a>}</div>)}</div> : <p className="muted-note">Henüz sürüm kaydı yok.</p>}
+    </section>
+    <section className="panel detail-panel"><div className="panel-head"><div><h3>Dış kaynaklar</h3><p>İlişkili mevzuat, standart ve referans dokümanlar</p></div><button className="subtle" onClick={()=>setShowRef(!showRef)}>＋ Kaynak ekle</button></div>
+      {showRef && <form className="inline-form" onSubmit={e=>{e.preventDefault();void send("/api/documents/"+doc.id+"/references",refForm).then(ok=>{if(ok){setShowRef(false);setRefForm({sourceTitle:"",issuer:"",sourceUrl:"",sourceVersion:"",note:""});}});}}><label>Kaynak başlığı<input required value={refForm.sourceTitle} onChange={e=>setRefForm({...refForm,sourceTitle:e.target.value})}/></label><div className="form-grid"><label>Yayımlayan kurum<input value={refForm.issuer} onChange={e=>setRefForm({...refForm,issuer:e.target.value})}/></label><label>Sürüm / tarih bilgisi<input value={refForm.sourceVersion} onChange={e=>setRefForm({...refForm,sourceVersion:e.target.value})}/></label></div><label>Kaynak URL<input value={refForm.sourceUrl} onChange={e=>setRefForm({...refForm,sourceUrl:e.target.value})}/></label><label>İlişki notu<input value={refForm.note} onChange={e=>setRefForm({...refForm,note:e.target.value})}/></label><button className="primary" disabled={busy}>Referansı kaydet</button></form>}
+      {doc.externalReferences.length ? <div className="record-list">{doc.externalReferences.map(r=><div className="record-item" key={r.id}><b>{r.sourceTitle}</b><span>{r.issuer || "Yayımlayan belirtilmedi"} · {r.sourceVersion || "Sürüm belirtilmedi"}</span><small>{r.note || ""}</small>{r.sourceUrl && <a href={r.sourceUrl} target="_blank" rel="noreferrer">Kaynağı aç ↗</a>}</div>)}</div> : <p className="muted-note">Henüz dış kaynak eklenmedi.</p>}
+    </section>
+  </main>;
+}
+function Info({label,value}:{label:string;value:string}) { return <div className="info-item"><small>{label}</small><b>{value}</b></div>; }
