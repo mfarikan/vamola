@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const body = await request.json();
+    const sourceTitle = typeof body.sourceTitle === "string" ? body.sourceTitle.trim() : "";
+    if (!sourceTitle) return NextResponse.json({ error: "Kaynak başlığı zorunludur." }, { status: 400 });
+    const reference = await prisma.externalReference.create({
+      data: {
+        documentId: id, sourceTitle, issuer: body.issuer || null,
+        sourceUrl: body.sourceUrl || null, sourceVersion: body.sourceVersion || null,
+        sourceDate: body.sourceDate ? new Date(body.sourceDate) : null, note: body.note || null
+      }
+    });
+    await prisma.auditEvent.create({
+      data: { entityType: "Document", entityId: id, action: "EXTERNAL_REFERENCE_ADDED", details: { sourceTitle, sourceUrl: body.sourceUrl || null } }
+    });
+    return NextResponse.json({ data: reference }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Dış kaynak referansı eklenemedi." }, { status: 400 });
+  }
+}
