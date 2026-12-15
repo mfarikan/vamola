@@ -21,9 +21,8 @@ export async function POST(request: Request) {
     const code = typeof body.code === "string" ? body.code.trim() : "";
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!code || !name) return NextResponse.json({ error: "Birim kodu ve adı zorunludur." }, { status: 400 });
-    const unit = await prisma.orgUnit.create({
-      data: { code, name, parentId: body.parentId || null }
-    });
+    const unit = await prisma.orgUnit.create({ data: { code, name, parentId: body.parentId || null } });
+    await prisma.auditEvent.create({ data: { entityType: "OrgUnit", entityId: unit.id, action: "CREATED", details: { code, name } } });
     return NextResponse.json({ data: unit }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Birim oluşturulamadı. Birim kodunun benzersiz olduğunu kontrol edin." }, { status: 409 });
