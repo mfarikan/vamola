@@ -11,7 +11,8 @@ import {
   hasUnitRole,
   isSystemAdministrator,
   isValidSystemAccountRole,
-  isValidUnitMembershipRole
+  isValidUnitMembershipRole,
+  isValidUnitMembershipAssignments
 } from "../src/lib/authorization";
 
 const user = (systemRole = "USER", memberships: Array<{unitId:string;role:string}> = []) => ({
@@ -142,4 +143,15 @@ test("system account roles and organizational-unit membership roles are separate
   assert.equal(isValidUnitMembershipRole("GOVERNANCE_ADMIN"), false);
   assert.equal(isValidSystemAccountRole("UNKNOWN"), false);
   assert.equal(isValidUnitMembershipRole(null), false);
+});
+
+test("unit membership assignment payloads are bounded, unique, and role-safe", () => {
+  assert.equal(isValidUnitMembershipAssignments([]), true);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a", role: "EDITOR" }, { unitId: "unit-b", role: "REVIEWER" }]), true);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a", role: "ADMIN" }]), false);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "", role: "EDITOR" }]), false);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a", role: "EDITOR" }, { unitId: "unit-a", role: "VIEWER" }]), false);
+  assert.equal(isValidUnitMembershipAssignments(Array.from({ length: 51 }, (_, i) => ({ unitId: "unit-" + i, role: "VIEWER" }))), false);
+  assert.equal(isValidUnitMembershipAssignments(null), false);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a" }]), false);
 });
