@@ -76,7 +76,10 @@ test("HTTP invitation and self-service account APIs enforce actor and session ow
   assert.equal(otherSessions.data.length, 1);
   assert.notEqual(memberSessions.data[0].id, otherSessions.data[0].id);
 
-  const crossAccountRevoke = await request("/api/account/sessions", memberToken, post({ sessionId: otherSessions.data[0].id }));
+  const crossAccountRevoke = await request("/api/account/sessions", memberToken, {
+    method: "DELETE",
+    body: JSON.stringify({ sessionId: otherSessions.data[0].id })
+  });
   assert.equal(crossAccountRevoke.status, 404);
 
   const otherSessionStillActive = await prisma.authSession.findUnique({ where: { id: otherSessions.data[0].id }, select: { revokedAt: true } });
@@ -88,3 +91,4 @@ test("HTTP invitation and self-service account APIs enforce actor and session ow
   assert.equal(adminPayload.data.length, 1);
   assert.notEqual(adminPayload.data[0].id, memberSessions.data[0].id);
 });
+
