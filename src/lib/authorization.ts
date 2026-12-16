@@ -65,3 +65,7 @@ export function isSystemAdministrator(user: AccessUser) {
 export function canRemoveDocumentOwner(user: AccessUser) {
   return GLOBAL_DOCUMENT_ROLES.includes(user.systemRole as typeof GLOBAL_DOCUMENT_ROLES[number]);
 }
+
+export function canManageDocumentAccess(user: AccessUser) {
+  return user.systemRole === "GOVERNANCE_ADMIN";
+}
