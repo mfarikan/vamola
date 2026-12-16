@@ -62,3 +62,25 @@ export async function clearSession() {
   });
   jar.set(SESSION_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", expires: new Date(0) });
 }
+
+
+export function canReadDocument(user: SessionUser, ownerUnitId: string | null) {
+  if (user.systemRole === "ADMIN" || user.systemRole === "GOVERNANCE_ADMIN") return true;
+  return !!ownerUnitId && user.memberships.some(m => m.unitId === ownerUnitId);
+}
+
+export function canEditDocument(user: SessionUser, ownerUnitId: string | null) {
+  if (user.systemRole === "ADMIN" || user.systemRole === "GOVERNANCE_ADMIN") return true;
+  if (!ownerUnitId) return false;
+  return user.memberships.some(m => m.unitId === ownerUnitId && ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR"].includes(m.role));
+}
+
+export function canReviewDocument(user: SessionUser, ownerUnitId: string | null) {
+  if (user.systemRole === "ADMIN" || user.systemRole === "GOVERNANCE_ADMIN") return true;
+  if (!ownerUnitId) return false;
+  return user.memberships.some(m => m.unitId === ownerUnitId && ["UNIT_MANAGER", "REVIEWER"].includes(m.role));
+}
+
+export function isSystemAdministrator(user: SessionUser) {
+  return user.systemRole === "ADMIN";
+}
