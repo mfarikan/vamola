@@ -19,6 +19,9 @@ export default function UsersPage() {
   const [unitRole, setUnitRole] = useState("EDITOR");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editRole, setEditRole] = useState("USER");
+  const [editMemberships, setEditMemberships] = useState<Array<{unitId:string;role:string}>>([]);
 
   async function refresh() {
     const [u, org] = await Promise.all([fetch("/api/users"), fetch("/api/units")]);
@@ -39,6 +42,18 @@ export default function UsersPage() {
       setEmail(""); setDisplayName(""); setPassword(""); setUnitId(""); setSystemRole("USER");
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Kullanıcı oluşturulamadı."); }
+    finally { setBusy(false); }
+  }
+
+  function startEdit(user: User) { setEditingUser(user); setEditRole(user.systemRole); setEditMemberships(user.memberships.map(m=>({unitId:m.unitId,role:m.role}))); }
+
+  async function saveEdit(event: React.FormEvent) {
+    event.preventDefault(); if (!editingUser) return; setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/users/"+editingUser.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemRole:editRole,memberships:editMemberships})});
+      const result=await response.json(); if(!response.ok) throw new Error(result.error||"Kullanıcı yetkileri güncellenemedi.");
+      setEditingUser(null); await refresh();
+    } catch(e) { setError(e instanceof Error?e.message:"Kullanıcı yetkileri güncellenemedi."); }
     finally { setBusy(false); }
   }
 
@@ -69,8 +84,23 @@ export default function UsersPage() {
     </section>
     <section className="panel">
       <div className="panel-head"><div><h3>Kullanıcı listesi</h3><p>{users.length} hesap</p></div><a className="primary" href="/users/invite">＋ Kullanıcı davet et</a></div>
-      <div className="table-wrap"><table><thead><tr><th>KULLANICI</th><th>SİSTEM ROLÜ</th><th>BİRİM ÜYELİKLERİ</th><th>HESAP</th><th>MFA</th><th></th></tr></thead>
-      <tbody>{users.map(user=><tr key={user.id}><td><b>{user.displayName}</b><small>{user.email}</small></td><td>{user.systemRole}</td><td>{user.memberships.map(m=><div key={m.id}>{m.unit.code} · {m.unit.name} / {m.role}</div>)}</td><td>{user.isActive ? "Etkin" : "Pasif"}</td><td>{user.mfaEnabled ? "Etkin" : "Etkin değil"}</td><td><button className="row-action" onClick={()=>void toggle(user)}>{user.isActive ? "Pasifleştir" : "Etkinleştir"}</button></td></tr>)}</tbody></table></div>
+      <div className="table-wrap"><table><thead><tr><th>KULLANICI</th><th>SİSTEM ROLÜ</th><th>BİRİM ÜYELİKLERİ</th><th>HESAP</th><th>MFA</th><th>İŞLEMLER</th></tr></thead>
+      <tbody>{users.map(user=><tr key={user.id}><td><b>{user.displayName}</b><small>{user.email}</small></td><td>{user.systemRole}</td><td>{user.memberships.map(m=><div key={m.id}>{m.unit.code} · {m.unit.name} / {m.role}</div>)}</td><td>{user.isActive ? "Etkin" : "Pasif"}</td><td>{user.mfaEnabled ? "Etkin" : "Etkin değil"}</td><td><button className="row-action" onClick={()=>startEdit(user)}>Düzenle</button><button className="row-action" onClick={()=>void toggle(user)}>{user.isActive ? "Pasifleştir" : "Etkinleştir"}</button></td></tr>)}</tbody></table></div>
     </section>
+    {editingUser && <section className="panel detail-panel">
+      <div className="panel-head"><div><h3>Kullanıcı yetkilerini düzenle</h3><p>{editingUser.displayName} · {editingUser.email}</p></div></div>
+      <form className="user-edit-form" onSubmit={saveEdit}>
+        <label>Sistem rolü<select value={editRole} onChange={e=>setEditRole(e.target.value)}>{roles.map(r=><option key={r}>{r}</option>)}</select></label>
+        <div className="membership-edit-list"><b>Birim üyelikleri</b>
+          {editMemberships.map((m,i)=><div className="membership-edit-row" key={i}>
+            <select aria-label="Organizasyon birimi" value={m.unitId} onChange={e=>setEditMemberships(old=>old.map((x,j)=>j===i?{...x,unitId:e.target.value}:x))}><option value="">Birim seçin</option>{units.map(u=><option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}</select>
+            <select aria-label="Birim rolü" value={m.role} onChange={e=>setEditMemberships(old=>old.map((x,j)=>j===i?{...x,role:e.target.value}:x))}>{unitRoles.map(r=><option key={r}>{r}</option>)}</select>
+            <button type="button" className="row-action" onClick={()=>setEditMemberships(old=>old.filter((_,j)=>j!==i))}>Kaldır</button>
+          </div>)}
+          <button type="button" className="subtle" onClick={()=>setEditMemberships(old=>[...old,{unitId:"",role:"EDITOR"}])}>＋ Birim ekle</button>
+        </div>
+        <div className="user-edit-actions"><button className="primary" disabled={busy||editMemberships.some(m=>!m.unitId)}>{busy?"Kaydediliyor…":"Değişiklikleri kaydet"}</button><button type="button" className="subtle" onClick={()=>setEditingUser(null)}>Vazgeç</button></div>
+      </form>
+    </section>}
   </main>;
 }
