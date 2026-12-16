@@ -21,8 +21,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (!task) throw new Error("APPROVAL_TASK_NOT_FOUND");
       if (task.state !== "PENDING") throw new Error("APPROVAL_ALREADY_DECIDED");
       const document = await tx.document.findUnique({ where: { id }, select: { ownerUnitId: true } });
-      if (!document || !canReviewDocument(auth.user!, document.ownerUnitId)) throw new Error("APPROVAL_FORBIDDEN");
-      if (task.assigneeId && task.assigneeId !== auth.user!.id && !auth.user!.memberships.some(m => m.unitId === task.responsibleUnitId && ["UNIT_MANAGER", "REVIEWER"].includes(m.role))) throw new Error("APPROVAL_FORBIDDEN");
+      if (!document) throw new Error("APPROVAL_FORBIDDEN");
+      const globalReviewer = auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN";
+      const assignedReviewer = task.assigneeId === auth.user!.id;
+      const unitReviewer = !!task.responsibleUnitId && auth.user!.memberships.some(m => m.unitId === task.responsibleUnitId && ["UNIT_MANAGER", "REVIEWER"].includes(m.role));
+      const fallbackReviewer = !task.assigneeId && !task.responsibleUnitId && canReviewDocument(auth.user!, document.ownerUnitId);
+      if (!globalReviewer && !(task.assigneeId ? assignedReviewer : task.responsibleUnitId ? unitReviewer : fallbackReviewer)) throw new Error("APPROVAL_FORBIDDEN");
 
       if (state === "APPROVED") {
         const unresolvedEarlier = await tx.approvalTask.count({
