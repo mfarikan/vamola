@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, canManageDocumentAccess } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function GET() {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (auth.user!.systemRole !== "GOVERNANCE_ADMIN") {
+  if (!canManageDocumentAccess(auth.user!)) {
     return NextResponse.json({ error: "Gizlilik erişim yönetimi yalnızca GOVERNANCE_ADMIN rolüne açıktır." }, { status: 403 });
   }
   const documents = await prisma.document.findMany({
