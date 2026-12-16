@@ -14,7 +14,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = await request.json();
     const data: Record<string, unknown> = {};
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
-    const roles = ["USER", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
+    const roles = ["USER", "ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
     if (body.systemRole !== undefined) {
       if (typeof body.systemRole !== "string" || !roles.includes(body.systemRole)) return NextResponse.json({ error: "Sistem rolü geçersiz." }, { status: 400 });
       data.systemRole = body.systemRole;
