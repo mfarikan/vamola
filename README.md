@@ -24,6 +24,10 @@ Uygulama varsayılan olarak http://localhost:3000 adresinde açılır.
 
 `npm test` birim testlerini ve PostgreSQL üzerinde çalışan API entegrasyon testlerini yürütür. Gerçek HTTP oturum/çerez testleri için uygulamayı başlatıp `API_BASE_URL` ve `DATABASE_URL` değişkenlerini tanımladıktan sonra `npm run test:http` çalıştırılır. CI; bağımlılık denetimi, migration ön koşulları ve kısıt doğrulaması, Prisma şema kontrolü, TypeScript, veritabanı testleri, üretim derlemesi ve gerçek HTTP testlerini çalıştırır.
 
+## Organizasyon yapısı
+
+Onaylanmış kurumsal hiyerarşi, Genel Yönetim merkezi fonksiyonları, EduLabs ürün grupları, Academy fonksiyonları ve Akademik ve Bilimsel Danışma Kurulu'nun konumu [VAMOLA Organizasyon Yapısı](docs/ORGANIZATION-STRUCTURE.md) belgesinde tanımlanır. Uygulamadaki organizasyon birimleri bu tasarıma göre yetkili kullanıcılar tarafından tarihçeli olarak kaydedilir; ürün/çözüm adları otomatik olarak organizasyon birimi kabul edilmez.
+
 ## Ürün isimlendirme sicili
 
 Güncel ürün adları SPEDIXIVA, ADEXIVA, ACADIXIVA ve COACHIXIVA olarak esas alınır. Alt ürün/modül adları ve eski ad eşleştirmeleri [Ürün ve Alan Adı İsimlendirme Sicili](docs/PRODUCT-NAMING-REGISTER.md) içinde tutulur. Eski doküman ve envanter kayıtlarındaki adlar tarihsel alias olarak korunur; kayıt kimlikleri ve denetim geçmişi değiştirilmez.
