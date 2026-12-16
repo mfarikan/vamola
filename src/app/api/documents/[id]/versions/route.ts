@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canEditDocument } from "@/lib/auth";
+import { requireSession, canEditDocument, canReadDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -9,8 +9,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (auth.response) return auth.response;
   try {
     const { id } = await params;
-    const documentAccess = await prisma.document.findUnique({ where: { id }, select: { ownerUnitId: true } });
+    const documentAccess = await prisma.document.findUnique({ where: { id }, select: { ownerUnitId: true, confidentiality: true, accessGrants: { select: { userId: true, unitId: true } } } });
     if (!documentAccess) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+    if (!canReadDocument(auth.user!, documentAccess.ownerUnitId, documentAccess.confidentiality, documentAccess.accessGrants)) return NextResponse.json({ error: "Bu kayda erişim yetkiniz yok." }, { status: 403 });
     if (!canEditDocument(auth.user!, documentAccess.ownerUnitId)) return NextResponse.json({ error: "Bu kayıt üzerinde işlem yetkiniz yok." }, { status: 403 });
     const body = await request.json();
     const document = await prisma.document.findUnique({ where: { id } });
