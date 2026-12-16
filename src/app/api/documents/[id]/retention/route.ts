@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         reviewDate,
         disposition: typeof body.disposition === "string" ? body.disposition.trim() || null : null,
         decision: typeof body.decision === "string" ? body.decision.trim() || null : null,
-        decidedBy: typeof body.decidedBy === "string" ? body.decidedBy.trim() || null : null
+        decidedBy: body.decision ? auth.user!.id : null
       }
     });
       await tx.auditEvent.create({
