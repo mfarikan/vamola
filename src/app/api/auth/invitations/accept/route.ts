@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { isValidSystemAccountRole, isValidUnitMembershipRole } from "@/lib/authorization";
+import { isValidSystemAccountRole, isValidUnitMembershipAssignments } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 
@@ -24,11 +24,7 @@ export async function POST(request: NextRequest) {
         throw new Error("INVITATION_INVALID");
       }
       const memberships = invitation.memberships as Array<{ unitId: string; role: string }>;
-      if (
-        memberships.length > 50 ||
-        memberships.some(m => !m || typeof m.unitId !== "string" || !m.unitId || !isValidUnitMembershipRole(m.role)) ||
-        new Set(memberships.map(m => m.unitId)).size !== memberships.length
-      ) {
+      if (!isValidUnitMembershipAssignments(memberships)) {
         throw new Error("INVITATION_INVALID");
       }
       const consumed = await tx.userInvitation.updateMany({
