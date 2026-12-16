@@ -151,6 +151,7 @@ model UserAccount {
   passwordResetTokens PasswordResetToken[]
   mfaBackupCodes MfaBackupCode[]
   mfaEnabled Boolean @default(false)
+  mfaLastUsedStep BigInt?
   mfaSecretEncrypted String?
   mfaPendingSecretEncrypted String?
   createdAt   DateTime             @default(now())
