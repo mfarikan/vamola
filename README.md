@@ -20,6 +20,10 @@ VAMOLA'nın kendi ürettiği kurumsal, yönetsel, operasyonel, ürün, teknik, a
 
 Uygulama varsayılan olarak http://localhost:3000 adresinde açılır.
 
+## Ürün isimlendirme sicili
+
+Güncel ürün adları SPEDIXIVA, ADEXIVA, ACADIXIVA ve COACHIXIVA olarak esas alınır. Alt ürün/modül adları ve eski ad eşleştirmeleri [Ürün ve Alan Adı İsimlendirme Sicili](docs/PRODUCT-NAMING-REGISTER.md) içinde tutulur. Eski doküman ve envanter kayıtlarındaki adlar tarihsel alias olarak korunur; kayıt kimlikleri ve denetim geçmişi değiştirilmez.
+
 ## Mevcut geliştirme kapsamı
 
 - Merkezi doküman sicili, kayıt numarası ve arama
@@ -44,11 +48,11 @@ Aktarım, ENV-001–ENV-061 envanter kimliklerini ayrı bir eski kayıt alanınd
 
 Bu uygulama henüz üretim ortamına hazır değildir. Gerçek kayıtları veya kişisel verileri yüklemeyin.
 
-- Kimlik doğrulama, MFA ve rol/birim tabanlı sunucu tarafı yetkilendirme
+- MFA, oturum açma denemeleri için kalıcı hız sınırlama/hesap kilitleme ve güvenlik testi
 - Güvenli dosya yükleme ve kalıcı nesne depolama (S3 uyumlu veya eşdeğer)
 - Üretim veritabanı, kontrollü migration planı, yedekleme ve geri yükleme testi
 - Mevcut dokümanların dosya/sürüm doğrulaması ve 61 kayıtlık envanter aktarımının kontrollü kabulü
 - KVKK ve ilgili sözleşmesel/kurumsal yükümlülükler için güvenlik ve veri koruma değerlendirmesi
 - Güvenlik testleri, bağımlılık denetimi ve üretim dağıtımı
 
-API uçları bu geliştirme aşamasında henüz oturum/rol denetimiyle korunmuyor. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
+API uçları oturum denetimi ve temel birim/rol kontrolleriyle korunmaktadır. İlk yönetici hesabı, veritabanında henüz kullanıcı yokken BOOTSTRAP_SECRET başlığıyla /api/auth/bootstrap uç noktasına bir defa gönderilen kurulum isteğiyle oluşturulur. Bu gizli değer en az 32 karakter olmalı, güvenli bir parola yöneticisinde saklanmalı ve ilk kurulumdan sonra ortam değişkeninden kaldırılmalıdır. Kullanıcılar daha sonra yönetici hesabıyla /api/users üzerinden oluşturulur. Bu geliştirme sürümü henüz MFA, kalıcı hız sınırlama/hesap kilitleme, kapsamlı rol matrisi testi veya üretim güvenlik denetimi içermemektedir. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
