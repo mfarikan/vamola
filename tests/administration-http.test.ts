@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { prisma } from "../src/lib/prisma";
+import { hashSessionToken } from "../src/lib/auth";
+
+const baseUrl = process.env.API_BASE_URL;
+const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
+
+test("HTTP APIs enforce system-account and unit-administration boundaries", { skip: !baseUrl }, async t => {
+  const unitId = "admin-http-unit-" + suffix;
+  const adminId = "admin-http-admin-" + suffix;
+  const govId = "admin-http-gov-" + suffix;
+  const memberId = "admin-http-member-" + suffix;
+  const createdUserId = "admin-http-created-" + suffix;
+  const adminToken = "admin-http-session-" + randomUUID();
+  const govToken = "gov-http-session-" + randomUUID();
+  const memberToken = "member-http-session-" + randomUUID();
+  const userIds = [adminId, govId, memberId, createdUserId];
+  const tokens = [
+    { token: adminToken, userId: adminId },
+    { token: govToken, userId: govId },
+    { token: memberToken, userId: memberId }
+  ];
+
+  await prisma.orgUnit.create({ data: { id: unitId, code: "AU-" + suffix, name: "Administration HTTP Unit" } });
+  await prisma.userAccount.createMany({ data: [
+    { id: adminId, email: adminId + "@integration.invalid", displayName: "HTTP System Admin", passwordHash: "unused", systemRole: "ADMIN" },
+    { id: govId, email: govId + "@integration.invalid", displayName: "HTTP Governance Admin", passwordHash: "unused", systemRole: "GOVERNANCE_ADMIN" },
+    { id: memberId, email: memberId + "@integration.invalid", displayName: "HTTP Unit Member", passwordHash: "unused", systemRole: "USER" }
+  ] });
+  await prisma.userUnitMembership.create({ data: { userId: memberId, unitId, role: "VIEWER" } });
+  await prisma.authSession.createMany({ data: tokens.map(session => ({
+    tokenHash: hashSessionToken(session.token),
+    userId: session.userId,
+    expiresAt: new Date(Date.now() + 10 * 60_000)
+  })) });
+
+  t.after(async () => {
+    await prisma.auditEvent.deleteMany({ where: { entityId: { in: [unitId, createdUserId] } } });
+    await prisma.orgUnitHistory.deleteMany({ where: { unitId } });
+    await prisma.authSession.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.userUnitMembership.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.userAccount.deleteMany({ where: { id: { in: userIds } } });
+    await prisma.orgUnit.deleteMany({ where: { id: unitId } });
+  });
+
+  const request = (path: string, token?: string, init: RequestInit = {}) => fetch(baseUrl + path, {
+    ...init,
+    headers: {
+      ...(init.body ? { "content-type": "application/json" } : {}),
+      ...(init.headers || {}),
+      ...(token ? { cookie: "vamola_session=" + token } : {})
+    }
+  });
+  const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+  assert.equal((await request("/api/users")).status, 401);
+  assert.equal((await request("/api/users", govToken)).status, 403);
+  assert.equal((await request("/api/users", memberToken)).status, 403);
+  assert.equal((await request("/api/users", adminToken)).status, 200);
+  assert.equal((await request("/api/users", govToken, json({
+    email: "blocked-" + suffix + "@integration.invalid", displayName: "Blocked User", password: "LongPassword123", systemRole: "USER"
+  }))).status, 403);
+
+  const invalidSystemRole = await request("/api/users", adminToken, json({
+    email: "invalid-role-" + suffix + "@integration.invalid", displayName: "Invalid Role", password: "LongPassword123", systemRole: "VIEWER"
+  }));
+  assert.equal(invalidSystemRole.status, 400);
+
+  const invalidMembershipRole = await request("/api/users", adminToken, json({
+    email: "invalid-member-" + suffix + "@integration.invalid", displayName: "Invalid Membership", password: "LongPassword123",
+    memberships: [{ unitId, role: "ADMIN" }]
+  }));
+  assert.equal(invalidMembershipRole.status, 400);
+
+  const created = await request("/api/users", adminToken, json({
+    email: createdUserId + "@integration.invalid", displayName: "Created HTTP User", password: "LongPassword123",
+    systemRole: "USER", memberships: [{ unitId, role: "EDITOR" }]
+  }));
+  assert.equal(created.status, 201);
+  const createdPayload = await created.json() as { data: { id: string } };
+  assert.equal(createdPayload.data.id, createdUserId);
+
+  assert.equal((await request("/api/users/" + createdUserId, govToken, {
+    method: "PATCH", body: JSON.stringify({ systemRole: "ADMIN" }), headers: { "content-type": "application/json" }
+  })).status, 403);
+
+  const invalidRoleUpdate = await request("/api/users/" + createdUserId, adminToken, {
+    method: "PATCH", body: JSON.stringify({ systemRole: "UNIT_MANAGER" })
+  });
+  assert.equal(invalidRoleUpdate.status, 400);
+
+  const invalidMembershipUpdate = await request("/api/users/" + createdUserId, adminToken, {
+    method: "PATCH", body: JSON.stringify({ memberships: [{ unitId, role: "GOVERNANCE_ADMIN" }] })
+  });
+  assert.equal(invalidMembershipUpdate.status, 400);
+
+  assert.equal((await request("/api/users/" + adminId, adminToken, {
+    method: "PATCH", body: JSON.stringify({ systemRole: "USER" })
+  })).status, 409);
+
+  const memberUnits = await request("/api/units", memberToken);
+  assert.equal(memberUnits.status, 200);
+  const memberUnitsPayload = await memberUnits.json() as { data: Array<{ id: string }> };
+  assert.deepEqual(memberUnitsPayload.data.map(unit => unit.id), [unitId]);
+  assert.equal((await request("/api/units", adminToken)).status, 200);
+  assert.equal((await request("/api/units", govToken)).status, 200);
+
+  const unitBody = { code: "CREATED-" + suffix, name: "Created by Governance" };
+  assert.equal((await request("/api/units", adminToken, json(unitBody))).status, 403);
+  assert.equal((await request("/api/units", memberToken, json(unitBody))).status, 403);
+  const createdUnitResponse = await request("/api/units", govToken, json(unitBody));
+  assert.equal(createdUnitResponse.status, 201);
+  const createdUnitPayload = await createdUnitResponse.json() as { data: { id: string } };
+  const createdUnitId = createdUnitPayload.data.id;
+
+  assert.equal((await request("/api/units/" + unitId, adminToken)).status, 403);
+  assert.equal((await request("/api/units/" + unitId, memberToken)).status, 403);
+  assert.equal((await request("/api/units/" + unitId, govToken)).status, 200);
+  assert.equal((await request("/api/units/" + unitId, adminToken, {
+    method: "PATCH", body: JSON.stringify({ name: "Unauthorized Rename" })
+  })).status, 403);
+  assert.equal((await request("/api/units/" + unitId, govToken, {
+    method: "PATCH", body: JSON.stringify({ name: "Governance Updated Unit" })
+  })).status, 200);
+
+  t.after(async () => {
+    await prisma.auditEvent.deleteMany({ where: { entityId: createdUnitId } });
+    await prisma.orgUnitHistory.deleteMany({ where: { unitId: createdUnitId } });
+    await prisma.orgUnit.deleteMany({ where: { id: createdUnitId } });
+  });
+});
