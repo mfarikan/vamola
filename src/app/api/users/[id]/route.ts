@@ -37,6 +37,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         await tx.userUnitMembership.updateMany({ where: { userId: id, validTo: null }, data: { validTo: new Date() } });
         if (memberships.length) await tx.userUnitMembership.createMany({ data: memberships.map((m: any) => ({ userId: id, unitId: m.unitId, role: m.role })) });
       }
+      if (body.isActive === false) await tx.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       const user = await tx.userAccount.update({
         where: { id }, data,
         select: { id: true, email: true, displayName: true, systemRole: true, isActive: true }
