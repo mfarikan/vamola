@@ -24,23 +24,28 @@ export async function POST(request: NextRequest) {
     const identifier = digest(email);
     const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
     const ipHash = digest(forwarded);
-    const since = new Date(Date.now() - WINDOW_MS);
-    const [emailFailures, ipFailures] = await Promise.all([
-      prisma.loginAttempt.count({ where: { identifier, succeeded: false, attemptedAt: { gt: since } } }),
-      prisma.loginAttempt.count({ where: { ipHash, succeeded: false, attemptedAt: { gt: since } } })
-    ]);
-    if (emailFailures >= MAX_FAILURES || ipFailures >= MAX_FAILURES * 10) {
-      return NextResponse.json({ error: "Çok fazla başarısız giriş denemesi. 15 dakika sonra yeniden deneyin." }, { status: 429, headers: { "Retry-After": "900" } });
-    }
-
     const user = await prisma.userAccount.findUnique({ where: { email } });
     const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
-    if (!user || !valid || !user.isActive) {
-      await prisma.loginAttempt.create({ data: { identifier, ipHash, succeeded: false } });
-      return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
-    }
+    const since = new Date(Date.now() - WINDOW_MS);
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-    await prisma.loginAttempt.create({ data: { identifier, ipHash, succeeded: true } });
+    const blocked = await prisma.$transaction(async tx => {
+      const [emailFailures, ipFailures] = await Promise.all([
+        tx.loginAttempt.count({ where: { identifier, succeeded: false, attemptedAt: { gt: since } } }),
+        tx.loginAttempt.count({ where: { ipHash, succeeded: false, attemptedAt: { gt: since } } })
+      ]);
+      if (emailFailures >= MAX_FAILURES || ipFailures >= MAX_FAILURES * 10) return true;
+      await tx.loginAttempt.create({ data: { identifier, ipHash, succeeded: !!user && valid && user.isActive } });
+      await Promise.all([
+        tx.loginAttempt.deleteMany({ where: { identifier, attemptedAt: { lt: old } } }),
+        tx.loginAttempt.deleteMany({ where: { ipHash, attemptedAt: { lt: old } } })
+      ]);
+      return false;
+    }, { isolationLevel: "Serializable" });
+
+    if (blocked) return NextResponse.json({ error: "Çok fazla başarısız giriş denemesi. 15 dakika sonra yeniden deneyin." }, { status: 429, headers: { "Retry-After": "900" } });
+    if (!user || !valid || !user.isActive) return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
+
     await createSession(user.id);
     await prisma.auditEvent.create({ data: { entityType: "UserAccount", entityId: user.id, actorId: user.id, action: "SESSION_CREATED" } });
     return NextResponse.json({ data: { id: user.id, email: user.email, displayName: user.displayName, systemRole: user.systemRole } });
