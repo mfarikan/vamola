@@ -46,4 +46,4 @@ export async function requireSession() {
   return { user, response: null };
 }
 
-export { hasSystemRole, hasUnitRole, canReadDocument, canEditDocument, canReviewDocument, canDecideApprovalTask, isSystemAdministrator } from "@/lib/authorization";
+export { hasSystemRole, hasUnitRole, canReadDocument, canEditDocument, canReviewDocument, canDecideApprovalTask, canRemoveDocumentOwner, isSystemAdministrator } from "@/lib/authorization";
