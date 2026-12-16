@@ -26,11 +26,12 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
         ownerUnit: true,
         versions: { orderBy: { createdAt: "desc" } },
         externalReferences: { orderBy: { createdAt: "desc" } },
-        retentionEvents: { orderBy: { createdAt: "desc" } }
+        retentionEvents: { orderBy: { createdAt: "desc" } },
+        accessGrants: { select: { userId: true, unitId: true } }
       }
     });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
-    if (!canReadDocument(auth.user!, document.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
+    if (!canReadDocument(auth.user!, document.ownerUnitId, document.confidentiality, document.accessGrants)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
     return NextResponse.json({ data: document });
   } catch {
     return NextResponse.json({ error: "Kayıt alınamadı." }, { status: 503 });
@@ -97,8 +98,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
       data.ownerUnitId = nextOwnerUnitId;
     }
-    if ("confidentiality" in data && !["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"].includes(String(data.confidentiality))) {
-      return NextResponse.json({ error: "Gizlilik seviyesi geçersiz." }, { status: 400 });
+    if ("confidentiality" in data) {
+      if (!["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"].includes(String(data.confidentiality))) {
+        return NextResponse.json({ error: "Gizlilik seviyesi geçersiz." }, { status: 400 });
+      }
+      if (["CONFIDENTIAL", "RESTRICTED"].includes(String(data.confidentiality)) && auth.user!.systemRole !== "GOVERNANCE_ADMIN") {
+        return NextResponse.json({ error: "CONFIDENTIAL ve RESTRICTED sınıflarına geçiş yalnızca yönetişim yöneticisi tarafından yapılabilir." }, { status: 403 });
+      }
     }
     if (Object.keys(data).length === 0) return NextResponse.json({ error: "Güncellenecek alan bulunamadı." }, { status: 400 });
 
