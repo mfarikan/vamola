@@ -43,7 +43,9 @@ model OrgUnit {
   documents   Document[]
   history     OrgUnitHistory[]
   memberships UserUnitMembership[]
+  documentGrants DocumentAccessGrant[]
   approvalTasks ApprovalTask[]
+  documentGrants DocumentAccessGrant[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -85,6 +87,7 @@ model Document {
   externalReferences ExternalReference[]
   approvals          ApprovalTask[]
   retentionEvents    RetentionEvent[]
+  accessGrants       DocumentAccessGrant[]
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -286,4 +289,21 @@ model MfaBackupCode {
   user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, usedAt])
+}
+
+
+model DocumentAccessGrant {
+  id         String   @id @default(cuid())
+  documentId String
+  userId     String?
+  unitId     String?
+  grantedBy  String
+  createdAt  DateTime @default(now())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       UserAccount? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unit       OrgUnit? @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([userId])
+  @@index([unitId])
 }
