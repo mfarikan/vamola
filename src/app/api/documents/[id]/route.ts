@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,8 @@ const transitions: Record<string, string[]> = {
 };
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireSession();
+  if (auth.response) return auth.response;
   try {
     const { id } = await params;
     const document = await prisma.document.findUnique({
@@ -34,6 +37,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireSession();
+  if (auth.response) return auth.response;
   try {
     const { id } = await params;
     const body = await request.json();
