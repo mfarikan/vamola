@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  const auth = await requireSession();
+  if (auth.response) return auth.response;
   try {
     const includeInactive = new URL(request.url).searchParams.get("includeInactive") === "true";
     const units = await prisma.orgUnit.findMany({
@@ -17,6 +20,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireSession();
+  if (auth.response) return auth.response;
   try {
     const body = await request.json();
     const code = typeof body.code === "string" ? body.code.trim() : "";
