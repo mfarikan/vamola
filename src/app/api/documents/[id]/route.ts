@@ -82,15 +82,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       else data[key] = value || null;
     }
     if ("ownerUnitId" in body) {
-      if (body.ownerUnitId && typeof body.ownerUnitId !== "string") {
+      if (body.ownerUnitId !== null && typeof body.ownerUnitId !== "string") {
         return NextResponse.json({ error: "Sorumlu birim seçimi geçersiz." }, { status: 400 });
       }
-      if (body.ownerUnitId && !canEditDocument(auth.user!, body.ownerUnitId)) return NextResponse.json({ error: "Dokümanı hedef birime taşıma yetkiniz yok." }, { status: 403 });
-      if (body.ownerUnitId) {
+      const nextOwnerUnitId = typeof body.ownerUnitId === "string" && body.ownerUnitId ? body.ownerUnitId : null;
+      const globalOwnerAdministrator = auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN";
+      if (!nextOwnerUnitId && current.ownerUnitId && !globalOwnerAdministrator) {
+        return NextResponse.json({ error: "Sorumlu birim atamasını yalnızca sistem veya yönetişim yöneticisi kaldırabilir." }, { status: 403 });
+      }
+      if (nextOwnerUnitId && !canEditDocument(auth.user!, nextOwnerUnitId)) return NextResponse.json({ error: "Dokümanı hedef birime taşıma yetkiniz yok." }, { status: 403 });
+      if (nextOwnerUnitId) {
         const unit = await prisma.orgUnit.findFirst({ where: { id: body.ownerUnitId, isActive: true }, select: { id: true } });
         if (!unit) return NextResponse.json({ error: "Seçilen sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
       }
-      data.ownerUnitId = body.ownerUnitId || null;
+      data.ownerUnitId = nextOwnerUnitId;
     }
     if ("confidentiality" in data && !["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"].includes(String(data.confidentiality))) {
       return NextResponse.json({ error: "Gizlilik seviyesi geçersiz." }, { status: 400 });
