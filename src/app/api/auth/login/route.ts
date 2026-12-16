@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILURES = 5;
+
+function digest(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,9 +20,27 @@ export async function POST(request: NextRequest) {
     if (!email || !password || email.length > 254 || password.length > 1024 || Buffer.byteLength(password, "utf8") > 72) {
       return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
     }
+
+    const identifier = digest(email);
+    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+    const ipHash = digest(forwarded);
+    const since = new Date(Date.now() - WINDOW_MS);
+    const [emailFailures, ipFailures] = await Promise.all([
+      prisma.loginAttempt.count({ where: { identifier, succeeded: false, attemptedAt: { gt: since } } }),
+      prisma.loginAttempt.count({ where: { ipHash, succeeded: false, attemptedAt: { gt: since } } })
+    ]);
+    if (emailFailures >= MAX_FAILURES || ipFailures >= MAX_FAILURES * 10) {
+      return NextResponse.json({ error: "Çok fazla başarısız giriş denemesi. 15 dakika sonra yeniden deneyin." }, { status: 429, headers: { "Retry-After": "900" } });
+    }
+
     const user = await prisma.userAccount.findUnique({ where: { email } });
     const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
-    if (!user || !valid || !user.isActive) return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
+    if (!user || !valid || !user.isActive) {
+      await prisma.loginAttempt.create({ data: { identifier, ipHash, succeeded: false } });
+      return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
+    }
+
+    await prisma.loginAttempt.create({ data: { identifier, ipHash, succeeded: true } });
     await createSession(user.id);
     await prisma.auditEvent.create({ data: { entityType: "UserAccount", entityId: user.id, actorId: user.id, action: "SESSION_CREATED" } });
     return NextResponse.json({ data: { id: user.id, email: user.email, displayName: user.displayName, systemRole: user.systemRole } });
