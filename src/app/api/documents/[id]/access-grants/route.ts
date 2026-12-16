@@ -1,17 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, canManageDocumentAccess } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
-function canManageGrants(role: string) {
-  return role === "GOVERNANCE_ADMIN";
-}
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (!canManageGrants(auth.user!.systemRole)) return NextResponse.json({ error: "Gizlilik erişim yetkilerini yönetme izniniz yok." }, { status: 403 });
+  if (!canManageDocumentAccess(auth.user!)) return NextResponse.json({ error: "Gizlilik erişim yetkilerini yönetme izniniz yok." }, { status: 403 });
   const { id } = await params;
   const document = await prisma.document.findUnique({ where: { id }, select: { id: true, confidentiality: true } });
   if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
