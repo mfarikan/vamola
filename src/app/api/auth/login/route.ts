@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (!email || !password || email.length > 254 || password.length > 1024) {
+    if (!email || !password || email.length > 254 || password.length > 1024 || Buffer.byteLength(password, "utf8") > 72) {
       return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
     }
     const user = await prisma.userAccount.findUnique({ where: { email } });
