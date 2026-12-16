@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { decryptMfaSecret, generateBackupCodes, hashBackupCode, verifyTotp } from "@/lib/mfa";
+
+export const runtime = "nodejs";
+
+export async function POST(request: NextRequest) {
+  const user = await getSession();
+  if (!user) return NextResponse.json({ error: "Oturum açmanız gerekiyor." }, { status: 401 });
+  try {
+    const body = await request.json();
+    const code = typeof body.code === "string" ? body.code : "";
+    const account = await prisma.userAccount.findUnique({ where: { id: user.id }, select: { mfaPendingSecretEncrypted: true, mfaEnabled: true } });
+    if (!account?.mfaPendingSecretEncrypted || account.mfaEnabled) return NextResponse.json({ error: "Bekleyen MFA kurulumu bulunamadı." }, { status: 409 });
+    const secret = decryptMfaSecret(account.mfaPendingSecretEncrypted);
+    if (!verifyTotp(secret, code)) return NextResponse.json({ error: "Doğrulama kodu geçersiz." }, { status: 400 });
+    const codes = generateBackupCodes();
+    const result = await prisma.$transaction(async tx => {
+      const updated = await tx.userAccount.updateMany({
+        where: { id: user.id, mfaEnabled: false, mfaPendingSecretEncrypted: account.mfaPendingSecretEncrypted },
+        data: { mfaEnabled: true, mfaSecretEncrypted: account.mfaPendingSecretEncrypted, mfaPendingSecretEncrypted: null }
+      });
+      if (updated.count !== 1) throw new Error("MFA_SETUP_CHANGED");
+      await tx.mfaBackupCode.deleteMany({ where: { userId: user.id } });
+      await tx.mfaBackupCode.createMany({ data: codes.map(code => ({ userId: user.id, tokenHash: hashBackupCode(code) })) });
+      await tx.auditEvent.create({ data: { entityType: "UserAccount", entityId: user.id, actorId: user.id, action: "MFA_ENABLED" } });
+      return { enabled: true };
+    });
+    return NextResponse.json({ data: { ...result, backupCodes: codes } });
+  } catch (error) {
+    if (error instanceof Error && error.message === "MFA_SETUP_CHANGED") return NextResponse.json({ error: "MFA kurulumu değişti. Yeniden başlatın." }, { status: 409 });
+    return NextResponse.json({ error: "MFA etkinleştirilemedi." }, { status: 503 });
+  }
+}
