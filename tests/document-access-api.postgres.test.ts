@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
 import { createDocumentAccessHandlers, readDocumentResponse } from "../src/lib/document-access-api";
+import { hashSessionToken, resolveSessionToken } from "../src/lib/auth";
 
 const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
 const governance = { id: "gov-" + suffix, systemRole: "GOVERNANCE_ADMIN", memberships: [] };
@@ -81,4 +82,40 @@ test("PostgreSQL API integration: grants, cross-unit isolation, admin exception 
   assert.equal((await readDocumentResponse(documentId, userA, prisma)).status, 403);
   assert.equal(await prisma.auditEvent.count({ where: { entityId: documentId, action: "ACCESS_GRANTED" } }), 1);
   assert.equal(await prisma.auditEvent.count({ where: { entityId: documentId, action: "ACCESS_REVOKED" } }), 1);
+});
+
+
+test("PostgreSQL session validation rejects expired, revoked and invalid tokens and filters inactive memberships", async t => {
+  const id = "session-user-" + suffix;
+  const unitId = "session-unit-" + suffix;
+  const rawToken = "integration-session-token-" + randomUUID();
+  const sessionId = "session-" + suffix;
+  const now = new Date();
+  await prisma.orgUnit.create({ data: { id: unitId, code: "S-" + suffix, name: "Session Integration Unit" } });
+  await prisma.userAccount.create({ data: {
+    id, email: id + "@integration.invalid", displayName: "Session Test", passwordHash: "not-used"
+  }});
+  await prisma.userUnitMembership.createMany({ data: [
+    { userId: id, unitId, role: "VIEWER", validFrom: new Date(now.getTime() - 60_000) },
+  ]});
+  await prisma.authSession.create({ data: {
+    id: sessionId, tokenHash: hashSessionToken(rawToken), userId: id,
+    expiresAt: new Date(now.getTime() + 60_000)
+  }});
+  t.after(async () => {
+    await prisma.authSession.deleteMany({ where: { userId: id } });
+    await prisma.userUnitMembership.deleteMany({ where: { userId: id } });
+    await prisma.userAccount.deleteMany({ where: { id } });
+    await prisma.orgUnit.deleteMany({ where: { id: unitId } });
+  });
+
+  const valid = await resolveSessionToken(rawToken, prisma, now);
+  assert.equal(valid?.id, id);
+  assert.deepEqual(valid?.memberships.map(m => m.unitId), [unitId]);
+  assert.equal(await prisma.authSession.findUnique({ where: { id: sessionId } }).then(s => s?.tokenHash === rawToken), false);
+  assert.equal(await resolveSessionToken("wrong-token", prisma, now), null);
+  assert.equal(await resolveSessionToken(rawToken, prisma, new Date(now.getTime() + 120_000)), null);
+
+  await prisma.authSession.update({ where: { id: sessionId }, data: { revokedAt: now } });
+  assert.equal(await resolveSessionToken(rawToken, prisma, now), null);
 });
