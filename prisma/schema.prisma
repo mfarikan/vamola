@@ -253,3 +253,20 @@ model LoginAttempt {
   @@index([identifier, attemptedAt])
   @@index([ipHash, attemptedAt])
 }
+
+
+model UserInvitation {
+  id          String   @id @default(cuid())
+  email       String
+  displayName String
+  systemRole  String
+  memberships Json
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
+}
