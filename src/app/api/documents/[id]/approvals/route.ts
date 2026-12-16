@@ -35,8 +35,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!Number.isSafeInteger(sequence) || sequence < 1) {
       return NextResponse.json({ error: "İş akışı sırası pozitif bir tam sayı olmalıdır." }, { status: 400 });
     }
-    if (!body.responsibleUnitId && !body.assigneeId) {
-      return NextResponse.json({ error: "Sorumlu birim veya atanmış kullanıcı belirtilmelidir." }, { status: 400 });
+    if (typeof body.responsibleUnitId !== "string" || !body.responsibleUnitId) {
+      return NextResponse.json({ error: "Her onay görevi için sorumlu organizasyon birimi belirtilmelidir." }, { status: 400 });
     }
 
     const document = await prisma.document.findUnique({ where: { id }, select: { id: true, ownerUnitId: true } });
@@ -48,9 +48,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!unit) return NextResponse.json({ error: "Sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
     }
     if (body.assigneeId) {
-      const assignee = await prisma.userAccount.findFirst({ where: { id: body.assigneeId, isActive: true }, select: { id: true, memberships: { where: { validTo: null }, select: { unitId: true } } } });
+      const now = new Date();
+      const assignee = await prisma.userAccount.findFirst({ where: { id: body.assigneeId, isActive: true }, select: { id: true, memberships: { where: { unitId: body.responsibleUnitId, role: { in: ["UNIT_MANAGER", "REVIEWER"] }, validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }], unit: { isActive: true } }, select: { id: true } } } });
       if (!assignee) return NextResponse.json({ error: "Atanan kullanıcı bulunamadı veya aktif değil." }, { status: 400 });
-      if (body.responsibleUnitId && !assignee.memberships.some(m => m.unitId === body.responsibleUnitId)) return NextResponse.json({ error: "Atanan kullanıcının sorumlu birimde etkin üyeliği bulunmalıdır." }, { status: 400 });
+      if (!assignee.memberships.length) return NextResponse.json({ error: "Atanan kullanıcının sorumlu birimde etkin inceleme/onay yetkili üyeliği bulunmalıdır." }, { status: 400 });
     }
 
     const task = await prisma.$transaction(async tx => {
