@@ -46,41 +46,4 @@ export async function requireSession() {
   return { user, response: null };
 }
 
-export function hasSystemRole(user: SessionUser, roles: readonly string[]) {
-  return user.systemRole === "ADMIN" || roles.includes(user.systemRole);
-}
-
-export function hasUnitRole(user: SessionUser, unitId: string, roles: readonly string[]) {
-  return user.systemRole === "ADMIN" || user.memberships.some(m => m.unitId === unitId && roles.includes(m.role));
-}
-
-export async function clearSession() {
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) await prisma.authSession.updateMany({
-    where: { tokenHash: hashSessionToken(token), revokedAt: null }, data: { revokedAt: new Date() }
-  });
-  jar.set(SESSION_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", expires: new Date(0) });
-}
-
-
-export function canReadDocument(user: SessionUser, ownerUnitId: string | null) {
-  if (user.systemRole === "ADMIN" || user.systemRole === "GOVERNANCE_ADMIN") return true;
-  return !!ownerUnitId && user.memberships.some(m => m.unitId === ownerUnitId);
-}
-
-export function canEditDocument(user: SessionUser, ownerUnitId: string | null) {
-  if (user.systemRole === "ADMIN" || user.systemRole === "GOVERNANCE_ADMIN") return true;
-  if (!ownerUnitId) return false;
-  return user.memberships.some(m => m.unitId === ownerUnitId && ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR"].includes(m.role));
-}
-
-export function canReviewDocument(user: SessionUser, ownerUnitId: string | null) {
-  if (user.systemRole === "ADMIN" || user.systemRole === "GOVERNANCE_ADMIN") return true;
-  if (!ownerUnitId) return false;
-  return user.memberships.some(m => m.unitId === ownerUnitId && ["UNIT_MANAGER", "REVIEWER"].includes(m.role));
-}
-
-export function isSystemAdministrator(user: SessionUser) {
-  return user.systemRole === "ADMIN";
-}
+export { hasSystemRole, hasUnitRole, canReadDocument, canEditDocument, canReviewDocument, canDecideApprovalTask, isSystemAdministrator } from "@/lib/authorization";
