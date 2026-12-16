@@ -26,6 +26,10 @@ Güncel ürün adları SPEDIXIVA, ADEXIVA, ACADIXIVA ve COACHIXIVA olarak esas a
 
 Kimlik doğrulama, oturum yönetimi ve ilk sistem/birim rol kontrolleri [Erişim Kontrolü Matrisi](docs/ACCESS-CONTROL-MATRIX.md) içinde açıklanır. Bu ilk sürüm üretim güvenlik onayı değildir.
 
+## Hesap güvenliği
+
+Kullanıcılar `/account` ekranından mevcut parolalarını doğrulayarak parolalarını değiştirebilir, etkin oturumlarını görüntüleyebilir ve istedikleri oturumu iptal edebilir. Parola değişikliğinde diğer etkin oturumlar iptal edilir. Parola sıfırlama/e-posta daveti ve MFA henüz uygulanmamıştır.
+
 ## Mevcut geliştirme kapsamı
 
 - Merkezi doküman sicili, kayıt numarası ve arama
