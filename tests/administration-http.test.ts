@@ -62,6 +62,16 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   assert.equal((await request("/api/users", govToken)).status, 403);
   assert.equal((await request("/api/users", memberToken)).status, 403);
   assert.equal((await request("/api/users", adminToken)).status, 200);
+
+  assert.equal((await request("/api/audit", memberToken)).status, 403);
+  assert.equal((await request("/api/audit", adminToken)).status, 200);
+  assert.equal((await request("/api/audit", govToken)).status, 200);
+  assert.equal((await request("/api/access-control/documents", adminToken)).status, 403);
+  assert.equal((await request("/api/access-control/documents", memberToken)).status, 403);
+  assert.equal((await request("/api/access-control/documents", govToken)).status, 200);
+  assert.equal((await request("/api/access-control/targets", adminToken)).status, 403);
+  assert.equal((await request("/api/access-control/targets", memberToken)).status, 403);
+  assert.equal((await request("/api/access-control/targets", govToken)).status, 200);
   assert.equal((await request("/api/users", govToken, json({
     email: "blocked-" + suffix + "@integration.invalid", displayName: "Blocked User", password: "LongPassword123", systemRole: "USER"
   }))).status, 403);
