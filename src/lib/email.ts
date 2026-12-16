@@ -1,5 +1,9 @@
 type MailMessage = { to: string; subject: string; html: string; text: string };
 
+export function isTransactionalEmailConfigured() {
+  return !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM && !!process.env.APP_BASE_URL;
+}
+
 export async function sendTransactionalEmail(message: MailMessage) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
