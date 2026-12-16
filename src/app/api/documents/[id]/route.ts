@@ -45,10 +45,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (!transitions[current.status]?.includes(nextStatus)) {
         return NextResponse.json({ error: `${current.status} durumundan ${nextStatus} durumuna geçişe izin verilmiyor.` }, { status: 409 });
       }
-      const updated = await prisma.document.update({ where: { id }, data: { status: nextStatus as never } });
-      await prisma.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "STATUS_CHANGED", actorId: body.actorId || null, details: { from: current.status, to: nextStatus, note: body.note || null } }
-      });
+      const updated = await prisma.$transaction(async tx => {
+        const changed = await tx.document.updateMany({
+          where: { id, status: current.status },
+          data: { status: nextStatus as never }
+        });
+        if (changed.count !== 1) throw new Error("DOCUMENT_STATE_CONFLICT");
+        const result = await tx.document.findUniqueOrThrow({ where: { id } });
+        await tx.auditEvent.create({
+          data: { entityType: "Document", entityId: id, action: "STATUS_CHANGED", details: { from: current.status, to: nextStatus, note: typeof body.note === "string" ? body.note.trim().slice(0, 4000) || null : null } }
+        });
+        return result;
+      }, { isolationLevel: "Serializable" });
       return NextResponse.json({ data: updated });
     }
 
@@ -79,12 +87,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: "Gizlilik seviyesi geçersiz." }, { status: 400 });
     }
     if (Object.keys(data).length === 0) return NextResponse.json({ error: "Güncellenecek alan bulunamadı." }, { status: 400 });
-    const updated = await prisma.document.update({ where: { id }, data: data as never });
-    await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: id, action: "UPDATED", actorId: body.actorId || null, details: { fields: Object.keys(data) } }
+
+    const updated = await prisma.$transaction(async tx => {
+      const result = await tx.document.update({ where: { id }, data: data as never });
+      await tx.auditEvent.create({
+        data: { entityType: "Document", entityId: id, action: "UPDATED", details: { fields: Object.keys(data) } }
+      });
+      return result;
     });
     return NextResponse.json({ data: updated });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "DOCUMENT_STATE_CONFLICT") {
+      return NextResponse.json({ error: "Doküman durumu başka bir işlem tarafından değiştirildi. Kaydı yenileyip tekrar deneyin." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Kayıt güncellenemedi." }, { status: 400 });
   }
 }
