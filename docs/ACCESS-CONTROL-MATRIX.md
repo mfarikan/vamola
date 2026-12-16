@@ -39,13 +39,16 @@
 | REVIEWER | Evet | Hayır | Evet |
 | VIEWER | Evet | Hayır | Hayır |
 
-Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız olarak global doküman erişimine sahiptir. Diğer rollerin yetkisi, etkin birim üyeliğiyle sınırlıdır. Birime atanmamış dokümanlar yalnızca global yetkili roller tarafından görüntülenebilir.
+ADMIN ve GOVERNANCE_ADMIN, PUBLIC ve INTERNAL kayıtları birim üyeliğinden bağımsız görüntüleyebilir. CONFIDENTIAL ve RESTRICTED kayıtlar için bu roller de açık doküman yetkisine tabiidir. Diğer rollerin INTERNAL erişimi etkin birim üyeliğiyle sınırlıdır. Birime atanmamış INTERNAL dokümanlar yalnızca global yetkili roller tarafından görüntülenebilir.
 
 ## 4. Uygulanan kontroller
 
 - Uygulama sayfaları oturum çerezi yoksa giriş ekranına yönlendirilir.
 - Tüm doküman, birim, aktarım ve denetim API uçları sunucu tarafında oturum doğrular.
-- Doküman listesi ve detayları birim üyeliği kapsamına göre filtrelenir.
+- Doküman listesi ve detayları gizlilik sınıfına göre sunucu tarafında filtrelenir: PUBLIC tüm oturum açmış kullanıcılara, INTERNAL sorumlu birim üyelerine ve global rollere, CONFIDENTIAL/RESTRICTED ise yalnızca açık erişim yetkisi bulunan kullanıcılara/birim üyelerine açıktır.
+- CONFIDENTIAL ve RESTRICTED için kullanıcı veya birim bazlı DocumentAccessGrant kayıtları tutulur. ADMIN ve GOVERNANCE_ADMIN dahil hiçbir rol bu sınıflara otomatik erişemez.
+- Gizlilik erişim yetkilerini yalnızca GOVERNANCE_ADMIN tanımlar ve kaldırır; her işlem denetim kaydına yazılır. Yetki hedefi etkin kullanıcı veya etkin organizasyon birimi olmalıdır.
+- CONFIDENTIAL/RESTRICTED sınıfına geçiş yalnızca GOVERNANCE_ADMIN tarafından yapılabilir.
 - Doküman düzenleme, sürüm, dış kaynak ve saklama kaydı işlemleri birim düzenleme yetkisi ister.
 - Birim editörleri dokümanın sorumlu birim atamasını kaldıramaz; atamayı yalnızca ADMIN veya GOVERNANCE_ADMIN kaldırabilir. Birim değiştirme işleminde hedef birim üzerinde de düzenleme yetkisi aranır.
 - Onay görevleri mutlaka sorumlu organizasyon birimine bağlanır.
@@ -57,9 +60,24 @@ Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız ol
 - Birim organizasyon yapısı ve genel denetim görünümü ADMIN veya GOVERNANCE_ADMIN rolüne açıktır.
 - Hassas işlemlerde denetim kaydına oturum açmış aktörün kullanıcı kimliği yazılır.
 
-## 5. Gizlilik sınıfları için açık karar
+## 5. Gizlilik sınıfları erişim matrisi
 
-Doküman kaydında `PUBLIC`, `INTERNAL`, `CONFIDENTIAL` ve `RESTRICTED` sınıfları tutulur. Ancak bu sınıfları sistem rollerine ve birim rollerine bağlayan onaylanmış bir erişim/clearance matrisi henüz tanımlanmamıştır. Mevcut uygulamadaki birim erişim kontrolü, gizlilik sınıfı bazlı yetkilendirmenin yerine geçmez. Bu nedenle `CONFIDENTIAL` ve `RESTRICTED` kayıtlar için üretim kullanımından önce erişim matrisi karara bağlanmalı ve API düzeyinde zorunlu kılınmalıdır. Bu belirsizlikte hiçbir rolün bu sınıflara erişim hakkı olduğu varsayılmamalıdır.
+| Gizlilik sınıfı | Erişim kuralı |
+|---|---|
+| PUBLIC | Oturum açmış tüm kullanıcılar |
+| INTERNAL | Sorumlu birimin etkin üyeleri; ADMIN ve GOVERNANCE_ADMIN |
+| CONFIDENTIAL | Yalnızca açıkça yetkilendirilmiş kullanıcı veya birim üyeleri |
+| RESTRICTED | Yalnızca açıkça yetkilendirilmiş kullanıcı veya birim üyeleri |
+
+CONFIDENTIAL ve RESTRICTED için erişim yetkisi doküman bazında verilir. Kullanıcıya doğrudan verilen yetki yalnızca o kullanıcıyı; birime verilen yetki o birimin etkin üyelerini kapsar. Kullanıcının sistem rolü veya sorumlu birimdeki üyeliği tek başına bu iki sınıfa erişim sağlamaz. Yetkiler DocumentAccessGrant kayıtlarında saklanır; ekleme ve kaldırma işlemleri denetim izine alınır.
+
+Gizlilik erişim yönetimi API'si yalnızca GOVERNANCE_ADMIN rolüne açıktır. Bu rolün kendisi de açık erişim yetkisi olmadan CONFIDENTIAL/RESTRICTED dokümanı okuyamaz. Bir dokümanın gizlilik seviyesi bu iki sınıfa yalnızca GOVERNANCE_ADMIN tarafından yükseltilebilir. Sınıf yükseltildikten sonra erişim, ilgili açık yetkiler tanımlanana kadar kapalıdır.
+
+CONFIDENTIAL/RESTRICTED sınıfından PUBLIC/INTERNAL sınıfına geçişte eski açık erişim yetkileri veritabanında korunur; sınıf yeniden yükseltilirse tekrar etkili olurlar. Bu nedenle gizlilik seviyesi düşürüldüğünde erişim yetkilerinin ayrıca gözden geçirilmesi gerekir.
+
+DocumentAccessGrant veritabanı migration'ı ve otomatik yetkilendirme testleri eklenmiştir. API uçlarının tamamı için yatay yetki yükseltme testleri ve arayüzde erişim yönetimi henüz tamamlanmalıdır.
+
+INTERNAL varsayılan sınıftır. PUBLIC olarak sınıflandırma, dokümanın tüm oturum açmış kullanıcılara açık olmasının uygun olduğu teyit edilerek yapılmalıdır.
 
 ## 6. Açık güvenlik işleri
 
