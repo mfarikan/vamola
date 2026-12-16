@@ -10,6 +10,22 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: vamola
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d vamola"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,9 +33,13 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm audit --audit-level=moderate
+      - name: Prepare isolated migration prerequisites
+        run: npx prisma db execute --file tests/migrations/document-access-grants.prerequisites.sql --schema prisma/schema.prisma
+      - name: Apply document access-grants migration
+        run: npx prisma db execute --file prisma/migrations/20261216130000_document_access_grants/migration.sql --schema prisma/schema.prisma
+      - name: Verify migration constraints and indexes
+        run: npx prisma db execute --file tests/migrations/document-access-grants.assertions.sql --schema prisma/schema.prisma
       - run: npx prisma generate
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
-        env:
-          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=public
