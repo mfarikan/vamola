@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, canReadDocument, canEditDocument, canReviewDocument, canRemoveDocumentOwner } from "@/lib/auth";
+import { readDocumentResponse } from "@/lib/document-access-api";
 
 export const runtime = "nodejs";
 
@@ -20,20 +21,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (auth.response) return auth.response;
   try {
     const { id } = await params;
-    const document = await prisma.document.findUnique({
-      where: { id },
-      include: {
-        ownerUnit: true,
-        versions: { orderBy: { createdAt: "desc" } },
-        externalReferences: { orderBy: { createdAt: "desc" } },
-        retentionEvents: { orderBy: { createdAt: "desc" } },
-        accessGrants: { select: { userId: true, unitId: true } }
-      }
-    });
-    if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
-    if (!canReadDocument(auth.user!, document.ownerUnitId, document.confidentiality, document.accessGrants)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
-    const { accessGrants: _accessGrants, ...safeDocument } = document;
-    return NextResponse.json({ data: safeDocument });
+    return await readDocumentResponse(id, auth.user!, prisma);
   } catch {
     return NextResponse.json({ error: "Kayıt alınamadı." }, { status: 503 });
   }

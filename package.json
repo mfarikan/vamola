@@ -10,7 +10,8 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:http": "tsx --test tests/document-access-http.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

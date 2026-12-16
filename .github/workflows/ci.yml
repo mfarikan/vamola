@@ -39,7 +39,35 @@ jobs:
         run: npx prisma db execute --file prisma/migrations/20261216130000_document_access_grants/migration.sql --schema prisma/schema.prisma
       - name: Verify migration constraints and indexes
         run: npx prisma db execute --file tests/migrations/document-access-grants.assertions.sql --schema prisma/schema.prisma
+      - name: Create isolated API integration schema
+        run: npx prisma db execute --file tests/migrations/create-api-integration-schema.sql --schema prisma/schema.prisma
+      - name: Push full Prisma schema to API integration database
+        run: npx prisma db push --schema prisma/schema.prisma
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
       - run: npx prisma generate
       - run: npx tsc --noEmit
-      - run: npm test
+      - name: Run unit and PostgreSQL API integration tests
+        run: npm test
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
       - run: npm run build
+      - name: Start application for HTTP integration tests
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/vamola-next.log 2>&1 &
+          echo $! > /tmp/vamola-next.pid
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/vamola-next.log
+          exit 1
+      - name: Run real HTTP session-cookie integration tests
+        run: npm run test:http
+        env:
+          API_BASE_URL: http://127.0.0.1:3000
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
