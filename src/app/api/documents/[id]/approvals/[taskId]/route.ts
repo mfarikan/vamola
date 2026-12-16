@@ -11,29 +11,39 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!["APPROVED", "REJECTED", "CANCELLED"].includes(state)) {
       return NextResponse.json({ error: "Geçersiz karar." }, { status: 400 });
     }
-    const task = await prisma.approvalTask.findFirst({ where: { id: taskId, documentId: id } });
-    if (!task) return NextResponse.json({ error: "Onay görevi bulunamadı." }, { status: 404 });
-    if (task.state !== "PENDING") return NextResponse.json({ error: "Bu görev için daha önce karar verilmiş." }, { status: 409 });
-    if (state === "APPROVED") {
-      const unresolvedEarlier = await prisma.approvalTask.count({
-        where: { documentId: id, sequence: { lt: task.sequence }, state: { not: "APPROVED" } }
-      });
-      if (unresolvedEarlier > 0) return NextResponse.json({ error: "Önceki onay adımları tamamlanmadan bu görev onaylanamaz." }, { status: 409 });
-    }
+    const note = typeof body.decisionNote === "string" ? body.decisionNote.trim().slice(0, 4000) || null : null;
+
     const updated = await prisma.$transaction(async tx => {
+      const task = await tx.approvalTask.findFirst({ where: { id: taskId, documentId: id } });
+      if (!task) throw new Error("APPROVAL_TASK_NOT_FOUND");
+      if (task.state !== "PENDING") throw new Error("APPROVAL_ALREADY_DECIDED");
+
+      if (state === "APPROVED") {
+        const unresolvedEarlier = await tx.approvalTask.count({
+          where: { documentId: id, sequence: { lt: task.sequence }, state: { not: "APPROVED" } }
+        });
+        if (unresolvedEarlier > 0) throw new Error("APPROVAL_SEQUENCE_BLOCKED");
+      }
+
       const changed = await tx.approvalTask.updateMany({
         where: { id: taskId, documentId: id, state: "PENDING" },
-        data: { state, decisionNote: typeof body.decisionNote === "string" ? body.decisionNote.trim() || null : null, decidedAt: new Date() }
+        data: { state, decisionNote: note, decidedAt: new Date() }
       });
       if (changed.count !== 1) throw new Error("APPROVAL_ALREADY_DECIDED");
+
       const result = await tx.approvalTask.findUniqueOrThrow({ where: { id: taskId } });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "APPROVAL_DECIDED", actorId: body.actorId || null, details: { taskId, state, decisionNote: body.decisionNote || null } }
+        data: { entityType: "Document", entityId: id, action: "APPROVAL_DECIDED", details: { taskId, state, decisionNote: note } }
       });
       return result;
-    });
+    }, { isolationLevel: "Serializable" });
+
     return NextResponse.json({ data: updated });
-  } catch {
-    return NextResponse.json({ error: "Karar kaydedilemedi." }, { status: 400 });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "APPROVAL_TASK_NOT_FOUND") return NextResponse.json({ error: "Onay görevi bulunamadı." }, { status: 404 });
+    if (code === "APPROVAL_ALREADY_DECIDED") return NextResponse.json({ error: "Bu görev için daha önce karar verilmiş." }, { status: 409 });
+    if (code === "APPROVAL_SEQUENCE_BLOCKED") return NextResponse.json({ error: "Önceki onay adımları tamamlanmadan bu görev onaylanamaz." }, { status: 409 });
+    return NextResponse.json({ error: "Karar kaydedilemedi. İşlem eşzamanlı bir değişiklik nedeniyle tamamlanamamış olabilir." }, { status: 409 });
   }
 }
