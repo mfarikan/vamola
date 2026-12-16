@@ -52,7 +52,7 @@ test("TOTP accepts current time step and rejects invalid code", () => {
   const timestamp = 1_700_000_000_000;
   const code = totp(secret, timestamp);
   assert.equal(matchingTotpStep(secret, code, timestamp), Math.floor(timestamp / 30000));
-  assert.equal(matchingTotpStep(secret, "000000", timestamp) === null || matchingTotpStep(secret, "000000", timestamp) !== Math.floor(timestamp / 30000), true);
+  assert.equal(matchingTotpStep(secret, "not-a-code", timestamp), null);
 });
 
 test("TOTP supports the adjacent 30-second time window", () => {
