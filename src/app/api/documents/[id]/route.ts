@@ -44,8 +44,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const { id } = await params;
     const body = await request.json();
-    const current = await prisma.document.findUnique({ where: { id } });
+    const current = await prisma.document.findUnique({ where: { id }, include: { accessGrants: { select: { userId: true, unitId: true } } } });
     if (!current) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+    if (!canReadDocument(auth.user!, current.ownerUnitId, current.confidentiality, current.accessGrants)) return NextResponse.json({ error: "Bu kayda erişim yetkiniz yok." }, { status: 403 });
     if (!canEditDocument(auth.user!, current.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı düzenleme yetkiniz yok." }, { status: 403 });
 
     if (body.action === "TRANSITION") {
