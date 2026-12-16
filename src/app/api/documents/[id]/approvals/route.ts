@@ -6,6 +6,8 @@ export const runtime = "nodejs";
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
+    const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
+    if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
     const tasks = await prisma.approvalTask.findMany({
       where: { documentId: id },
       include: { assignee: true, responsibleUnit: true },
@@ -21,21 +23,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const body = await request.json();
+    const sequence = body.sequence === undefined ? 1 : Number(body.sequence);
+    if (!Number.isSafeInteger(sequence) || sequence < 1) {
+      return NextResponse.json({ error: "İş akışı sırası pozitif bir tam sayı olmalıdır." }, { status: 400 });
+    }
     if (!body.responsibleUnitId && !body.assigneeId) {
       return NextResponse.json({ error: "Sorumlu birim veya atanmış kullanıcı belirtilmelidir." }, { status: 400 });
     }
-    const task = await prisma.approvalTask.create({
-      data: {
-        documentId: id,
-        responsibleUnitId: body.responsibleUnitId || null,
-        assigneeId: body.assigneeId || null,
-        sequence: Number.isInteger(body.sequence) ? body.sequence : 1,
-        dueAt: body.dueAt ? new Date(body.dueAt) : null
-      },
-      include: { assignee: true, responsibleUnit: true }
-    });
-    await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: id, action: "APPROVAL_TASK_CREATED", details: { taskId: task.id, responsibleUnitId: task.responsibleUnitId, assigneeId: task.assigneeId } }
+
+    const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
+    if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+
+    if (body.responsibleUnitId) {
+      const unit = await prisma.orgUnit.findFirst({ where: { id: body.responsibleUnitId, isActive: true }, select: { id: true } });
+      if (!unit) return NextResponse.json({ error: "Sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
+    }
+    if (body.assigneeId) {
+      const assignee = await prisma.userAccount.findFirst({ where: { id: body.assigneeId, isActive: true }, select: { id: true } });
+      if (!assignee) return NextResponse.json({ error: "Atanan kullanıcı bulunamadı veya aktif değil." }, { status: 400 });
+    }
+
+    const task = await prisma.$transaction(async tx => {
+      const created = await tx.approvalTask.create({
+        data: {
+          documentId: id,
+          responsibleUnitId: body.responsibleUnitId || null,
+          assigneeId: body.assigneeId || null,
+          sequence,
+          dueAt: body.dueAt ? new Date(body.dueAt) : null
+        },
+        include: { assignee: true, responsibleUnit: true }
+      });
+      await tx.auditEvent.create({
+        data: { entityType: "Document", entityId: id, action: "APPROVAL_TASK_CREATED", details: { taskId: created.id, responsibleUnitId: created.responsibleUnitId, assigneeId: created.assigneeId, sequence: created.sequence } }
+      });
+      return created;
     });
     return NextResponse.json({ data: task }, { status: 201 });
   } catch {
