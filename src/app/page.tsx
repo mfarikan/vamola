@@ -213,10 +213,10 @@ export default function Home() {
         <div className="nav-label">ÇALIŞMA ALANI</div>
         <a className="nav-item active" href="#"><span>▦</span> Genel Bakış</a>
         <a className="nav-item" href="#documents"><span>▤</span> Dokümanlar</a>
-        <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>
-        <a className="nav-item" href="/users"><span>♙</span> Kullanıcılar</a>
+        {["ADMIN","GOVERNANCE_ADMIN"].includes(currentSystemRole) && <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>}
+        {currentSystemRole === "ADMIN" && <a className="nav-item" href="/users"><span>♙</span> Kullanıcılar</a>}
         <a className="nav-item" href="/account"><span>⚿</span> Hesap güvenliği</a>
-        <a className="nav-item" href="/access-control"><span>◈</span> Gizlilik erişimleri</a>
+        {currentSystemRole === "GOVERNANCE_ADMIN" && <a className="nav-item" href="/access-control"><span>◈</span> Gizlilik erişimleri</a>}
         <a className="nav-item" href="#units"><span>⌂</span> Organizasyon</a>
         <div className="sidebar-bottom"><div className="system-dot" /> Sistem çekirdeği <span>v0.1</span></div>
       </aside>
