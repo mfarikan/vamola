@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, hasSystemRole, canReadDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
+  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Denetim kayıtlarına erişim için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const { id } = await params;
     const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
