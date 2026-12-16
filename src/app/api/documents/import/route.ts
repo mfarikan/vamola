@@ -162,6 +162,7 @@ export async function POST(request: Request) {
             entityType: "Document",
             entityId: document.id,
             action: "LEGACY_INVENTORY_IMPORTED",
+            actorId: auth.user!.id,
             details: { legacyId: row.legacyId, legacyDocumentCode: row.legacyDocumentCode, formalCodeAssigned: Boolean(row.documentCode) }
           }
         });
