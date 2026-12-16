@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { isValidSystemAccountRole, isValidUnitMembershipRole } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 
@@ -19,13 +20,23 @@ export async function POST(request: NextRequest) {
       const invitation = await tx.userInvitation.findFirst({
         where: { tokenHash, acceptedAt: null, expiresAt: { gt: new Date() } }
       });
-      if (!invitation) throw new Error("INVITATION_INVALID");
+      if (!invitation || !isValidSystemAccountRole(invitation.systemRole) || !Array.isArray(invitation.memberships)) {
+        throw new Error("INVITATION_INVALID");
+      }
+      const memberships = invitation.memberships as Array<{ unitId: string; role: string }>;
+      if (
+        memberships.length > 50 ||
+        memberships.some(m => !m || typeof m.unitId !== "string" || !m.unitId || !isValidUnitMembershipRole(m.role)) ||
+        new Set(memberships.map(m => m.unitId)).size !== memberships.length
+      ) {
+        throw new Error("INVITATION_INVALID");
+      }
       const consumed = await tx.userInvitation.updateMany({
         where: { id: invitation.id, acceptedAt: null, expiresAt: { gt: new Date() } },
         data: { acceptedAt: new Date() }
       });
       if (consumed.count !== 1) throw new Error("INVITATION_INVALID");
-      const memberships = Array.isArray(invitation.memberships) ? invitation.memberships as Array<{ unitId: string; role: string }> : [];
+
       const activeUnits = await tx.orgUnit.findMany({ where: { id: { in: memberships.map(m => m.unitId) }, isActive: true }, select: { id: true } });
       if (activeUnits.length !== memberships.length) throw new Error("INVITATION_UNIT_INACTIVE");
       const created = await tx.userAccount.create({
