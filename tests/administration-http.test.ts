@@ -12,12 +12,13 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   const adminId = "admin-http-admin-" + suffix;
   const govId = "admin-http-gov-" + suffix;
   const memberId = "admin-http-member-" + suffix;
-  const createdUserId = "admin-http-created-" + suffix;
+  const createdUserEmailId = "admin-http-created-" + suffix;
+  let createdUserId: string | null = null;
   let createdUnitId: string | null = null;
   const adminToken = "admin-http-session-" + randomUUID();
   const govToken = "gov-http-session-" + randomUUID();
   const memberToken = "member-http-session-" + randomUUID();
-  const userIds = [adminId, govId, memberId, createdUserId];
+  const userIds = [adminId, govId, memberId];
   const tokens = [
     { token: adminToken, userId: adminId },
     { token: govToken, userId: govId },
@@ -38,12 +39,12 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   })) });
 
   t.after(async () => {
-    await prisma.auditEvent.deleteMany({ where: { entityId: { in: [unitId, createdUserId, ...(createdUnitId ? [createdUnitId] : [])] } } });
+    await prisma.auditEvent.deleteMany({ where: { entityId: { in: [unitId, ...(createdUserId ? [createdUserId] : []), ...(createdUnitId ? [createdUnitId] : [])] } } });
     await prisma.orgUnitHistory.deleteMany({ where: { unitId: { in: [unitId, ...(createdUnitId ? [createdUnitId] : [])] } } });
     if (createdUnitId) await prisma.orgUnit.deleteMany({ where: { id: createdUnitId } });
-    await prisma.authSession.deleteMany({ where: { userId: { in: userIds } } });
-    await prisma.userUnitMembership.deleteMany({ where: { userId: { in: userIds } } });
-    await prisma.userAccount.deleteMany({ where: { id: { in: userIds } } });
+    await prisma.authSession.deleteMany({ where: { userId: { in: [...userIds, ...(createdUserId ? [createdUserId] : [])] } } });
+    await prisma.userUnitMembership.deleteMany({ where: { userId: { in: [...userIds, ...(createdUserId ? [createdUserId] : [])] } } });
+    await prisma.userAccount.deleteMany({ where: { id: { in: [...userIds, ...(createdUserId ? [createdUserId] : [])] } } });
     await prisma.orgUnit.deleteMany({ where: { id: unitId } });
   });
 
@@ -77,12 +78,13 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   assert.equal(invalidMembershipRole.status, 400);
 
   const created = await request("/api/users", adminToken, json({
-    email: createdUserId + "@integration.invalid", displayName: "Created HTTP User", password: "LongPassword123",
+    email: createdUserEmailId + "@integration.invalid", displayName: "Created HTTP User", password: "LongPassword123",
     systemRole: "USER", memberships: [{ unitId, role: "EDITOR" }]
   }));
   assert.equal(created.status, 201);
   const createdPayload = await created.json() as { data: { id: string } };
-  assert.equal(createdPayload.data.id, createdUserId);
+  createdUserId = createdPayload.data.id;
+  assert.ok(createdUserId);
 
   assert.equal((await request("/api/users/" + createdUserId, govToken, {
     method: "PATCH", body: JSON.stringify({ systemRole: "ADMIN" }), headers: { "content-type": "application/json" }
@@ -127,9 +129,4 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
     method: "PATCH", body: JSON.stringify({ name: "Governance Updated Unit" })
   })).status, 200);
 
-  t.after(async () => {
-    await prisma.auditEvent.deleteMany({ where: { entityId: createdUnitId } });
-    await prisma.orgUnitHistory.deleteMany({ where: { unitId: createdUnitId } });
-    await prisma.orgUnit.deleteMany({ where: { id: createdUnitId } });
-  });
 });
