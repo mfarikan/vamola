@@ -65,3 +65,4 @@ export async function requireSession() {
 }
 
 export { hasSystemRole, hasUnitRole, canReadDocument, canEditDocument, canReviewDocument, canDecideApprovalTask, canRemoveDocumentOwner, isSystemAdministrator } from "@/lib/authorization";
+export type { AccessGrant } from "@/lib/authorization";
