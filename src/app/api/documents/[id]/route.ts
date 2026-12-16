@@ -32,7 +32,8 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
     if (!canReadDocument(auth.user!, document.ownerUnitId, document.confidentiality, document.accessGrants)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
-    return NextResponse.json({ data: document });
+    const { accessGrants: _accessGrants, ...safeDocument } = document;
+    return NextResponse.json({ data: safeDocument });
   } catch {
     return NextResponse.json({ error: "Kayıt alınamadı." }, { status: 503 });
   }
