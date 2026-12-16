@@ -17,7 +17,7 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, ...(mfaRequired ? (/^\\d{6}$/.test(mfaCode) ? { totpCode: mfaCode } : { backupCode: mfaCode }) : {}) }) });
+      const response = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, ...(mfaRequired ? (/^[0-9]{6}$/.test(mfaCode) ? { totpCode: mfaCode } : { backupCode: mfaCode }) : {}) }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Oturum açılamadı.");
       if (result.data?.mfaRequired) { setMfaRequired(true); return; }
