@@ -13,6 +13,7 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   const govId = "admin-http-gov-" + suffix;
   const memberId = "admin-http-member-" + suffix;
   const createdUserEmailId = "admin-http-created-" + suffix;
+  const restrictedDocumentId = "admin-http-restricted-" + suffix;
   let createdUserId: string | null = null;
   let createdUnitId: string | null = null;
   const adminToken = "admin-http-session-" + randomUUID();
@@ -37,11 +38,27 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
     userId: session.userId,
     expiresAt: new Date(Date.now() + 10 * 60_000)
   })) });
+  await prisma.document.create({ data: {
+    id: restrictedDocumentId,
+    recordNumber: "VAM-REC-ADMIN-HTTP-" + suffix,
+    title: "Restricted Audit Fixture",
+    documentType: "POL",
+    ownerUnitId: unitId,
+    confidentiality: "RESTRICTED"
+  } });
+  await prisma.auditEvent.create({ data: {
+    entityType: "Document",
+    entityId: restrictedDocumentId,
+    actorId: adminId,
+    action: "CREATED",
+    details: { marker: "RESTRICTED_AUDIT_MUST_NOT_APPEAR" }
+  } });
 
   t.after(async () => {
-    await prisma.auditEvent.deleteMany({ where: { entityId: { in: [unitId, ...(createdUserId ? [createdUserId] : []), ...(createdUnitId ? [createdUnitId] : [])] } } });
+    await prisma.auditEvent.deleteMany({ where: { entityId: { in: [unitId, restrictedDocumentId, ...(createdUserId ? [createdUserId] : []), ...(createdUnitId ? [createdUnitId] : [])] } } });
     await prisma.orgUnitHistory.deleteMany({ where: { unitId: { in: [unitId, ...(createdUnitId ? [createdUnitId] : [])] } } });
     if (createdUnitId) await prisma.orgUnit.deleteMany({ where: { id: createdUnitId } });
+    await prisma.document.deleteMany({ where: { id: restrictedDocumentId } });
     await prisma.authSession.deleteMany({ where: { userId: { in: [...userIds, ...(createdUserId ? [createdUserId] : [])] } } });
     await prisma.userUnitMembership.deleteMany({ where: { userId: { in: [...userIds, ...(createdUserId ? [createdUserId] : [])] } } });
     await prisma.userAccount.deleteMany({ where: { id: { in: [...userIds, ...(createdUserId ? [createdUserId] : [])] } } });
@@ -64,8 +81,14 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   assert.equal((await request("/api/users", adminToken)).status, 200);
 
   assert.equal((await request("/api/audit", memberToken)).status, 403);
-  assert.equal((await request("/api/audit", adminToken)).status, 200);
-  assert.equal((await request("/api/audit", govToken)).status, 200);
+  const adminAuditResponse = await request("/api/audit", adminToken);
+  assert.equal(adminAuditResponse.status, 200);
+  const adminAuditPayload = await adminAuditResponse.json() as { data: Array<{ entityId: string }> };
+  assert.equal(adminAuditPayload.data.some(event => event.entityId === restrictedDocumentId), false);
+  const governanceAuditResponse = await request("/api/audit", govToken);
+  assert.equal(governanceAuditResponse.status, 200);
+  const governanceAuditPayload = await governanceAuditResponse.json() as { data: Array<{ entityId: string }> };
+  assert.equal(governanceAuditPayload.data.some(event => event.entityId === restrictedDocumentId), false);
   assert.equal((await request("/api/access-control/documents", adminToken)).status, 403);
   assert.equal((await request("/api/access-control/documents", memberToken)).status, 403);
   assert.equal((await request("/api/access-control/documents", govToken)).status, 200);
