@@ -9,7 +9,10 @@ import {
   canRemoveDocumentOwner,
   hasSystemRole,
   hasUnitRole,
-  isSystemAdministrator
+  isSystemAdministrator,
+  isValidSystemAccountRole,
+  isValidUnitMembershipRole,
+  isValidUnitMembershipAssignments
 } from "../src/lib/authorization";
 
 const user = (systemRole = "USER", memberships: Array<{unitId:string;role:string}> = []) => ({
@@ -126,4 +129,29 @@ test("only GOVERNANCE_ADMIN can manage explicit confidentiality grants", () => {
   assert.equal(canManageDocumentAccess(user("ADMIN")), false);
   assert.equal(canManageDocumentAccess(user("UNIT_MANAGER", [{unitId:"unit-a",role:"UNIT_MANAGER"}])), false);
   assert.equal(canManageDocumentAccess(user("USER")), false);
+});
+
+
+test("system account roles and organizational-unit membership roles are separate", () => {
+  for (const role of ["USER", "ADMIN", "GOVERNANCE_ADMIN"]) {
+    assert.equal(isValidSystemAccountRole(role), true);
+  }
+  for (const role of ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"]) {
+    assert.equal(isValidSystemAccountRole(role), false);
+    assert.equal(isValidUnitMembershipRole(role), true);
+  }
+  assert.equal(isValidUnitMembershipRole("GOVERNANCE_ADMIN"), false);
+  assert.equal(isValidSystemAccountRole("UNKNOWN"), false);
+  assert.equal(isValidUnitMembershipRole(null), false);
+});
+
+test("unit membership assignment payloads are bounded, unique, and role-safe", () => {
+  assert.equal(isValidUnitMembershipAssignments([]), true);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a", role: "EDITOR" }, { unitId: "unit-b", role: "REVIEWER" }]), true);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a", role: "ADMIN" }]), false);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "", role: "EDITOR" }]), false);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a", role: "EDITOR" }, { unitId: "unit-a", role: "VIEWER" }]), false);
+  assert.equal(isValidUnitMembershipAssignments(Array.from({ length: 51 }, (_, i) => ({ unitId: "unit-" + i, role: "VIEWER" }))), false);
+  assert.equal(isValidUnitMembershipAssignments(null), false);
+  assert.equal(isValidUnitMembershipAssignments([{ unitId: "unit-a" }]), false);
 });
