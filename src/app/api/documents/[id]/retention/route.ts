@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canReadDocument, canEditDocument, canReviewDocument, hasSystemRole } from "@/lib/auth";
+import { requireSession, canReadDocument, canEditDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -11,7 +11,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     const { id } = await params;
     const documentAccess = await prisma.document.findUnique({ where: { id }, select: { ownerUnitId: true } });
     if (!documentAccess) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
-    if (!canReadDocument(auth.user!, documentAccess.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
     if (!canReadDocument(auth.user!, documentAccess.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
     const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
@@ -43,7 +42,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Tarih alanları geçerli bir tarih olmalıdır." }, { status: 400 });
     }
     if (!category) return NextResponse.json({ error: "Saklama kategorisi belirtilmelidir." }, { status: 400 });
-    const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
+    const document = await prisma.document.findUnique({ where: { id }, select: { id: true, ownerUnitId: true } });
+    if (document && !canEditDocument(auth.user!, document.ownerUnitId)) return NextResponse.json({ error: "Saklama kaydı oluşturma yetkiniz yok." }, { status: 403 });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
     const event = await prisma.$transaction(async tx => {
       const created = await tx.retentionEvent.create({
@@ -58,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "RETENTION_EVENT_CREATED", details: { retentionEventId: created.id, category } }
+        data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "RETENTION_EVENT_CREATED", details: { retentionEventId: created.id, category } }
       });
       return created;
     });
