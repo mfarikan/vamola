@@ -57,7 +57,7 @@ export function generateTotpSecret() {
 }
 
 export function matchingTotpStep(secret: string, code: string, now = Date.now()): number | null {
-  if (!/^\d{6}$/.test(code)) return false;
+  if (!/^\d{6}$/.test(code)) return null;
   const key = base32Decode(secret);
   const counter = Math.floor(now / 30000);
   for (let offset = -1; offset <= 1; offset++) {
