@@ -111,6 +111,10 @@ test("HTTP APIs enforce system-account and unit-administration boundaries", { sk
   assert.equal((await request("/api/units", adminToken)).status, 200);
   assert.equal((await request("/api/units", govToken)).status, 200);
 
+  assert.equal((await request("/api/documents/import", adminToken, json({ records: [] }))).status, 403);
+  assert.equal((await request("/api/documents/import", memberToken, json({ records: [] }))).status, 403);
+  assert.equal((await request("/api/documents/import", govToken, json({ records: [] }))).status, 400);
+
   const unitBody = { code: "CREATED-" + suffix, name: "Created by Governance" };
   assert.equal((await request("/api/units", adminToken, json(unitBody))).status, 403);
   assert.equal((await request("/api/units", memberToken, json(unitBody))).status, 403);
