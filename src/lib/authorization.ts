@@ -5,6 +5,17 @@ export type AccessUser = {
   memberships: Array<{ unitId: string; role: string }>;
 };
 
+export const SYSTEM_ACCOUNT_ROLES = ["USER", "ADMIN", "GOVERNANCE_ADMIN"] as const;
+export const UNIT_MEMBERSHIP_ROLES = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"] as const;
+
+export function isValidSystemAccountRole(value: unknown): value is typeof SYSTEM_ACCOUNT_ROLES[number] {
+  return typeof value === "string" && SYSTEM_ACCOUNT_ROLES.some(role => role === value);
+}
+
+export function isValidUnitMembershipRole(value: unknown): value is typeof UNIT_MEMBERSHIP_ROLES[number] {
+  return typeof value === "string" && UNIT_MEMBERSHIP_ROLES.some(role => role === value);
+}
+
 const GLOBAL_DOCUMENT_ROLES = ["ADMIN", "GOVERNANCE_ADMIN"] as const;
 const EDIT_ROLES = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR"] as const;
 const REVIEW_ROLES = ["UNIT_MANAGER", "REVIEWER"] as const;
