@@ -24,6 +24,24 @@ export async function createSession(userId: string) {
   jar.set(SESSION_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", expires: expiresAt });
 }
 
+export async function clearSession() {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token && token.length <= 128) {
+    await prisma.authSession.updateMany({
+      where: { tokenHash: hashSessionToken(token), revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+  }
+  jar.set(SESSION_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    expires: new Date(0)
+  });
+}
+
 export async function getSession(): Promise<SessionUser | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
