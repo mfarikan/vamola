@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, canEditDocument } from "@/lib/auth";
 import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
           { legacyDocumentCode: { contains: q, mode: "insensitive" } },
           { documentCode: { contains: q, mode: "insensitive" } }
         ] } : {}),
-        ...(status ? { status: status as never } : {})
+        ...(status ? { status: status as never } : {}),
+        ...(auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN" ? {} : { ownerUnitId: { in: auth.user!.memberships.map(m => m.unitId) } })
       },
       include: { ownerUnit: true, versions: { orderBy: { createdAt: "desc" }, take: 1 } },
       orderBy: { updatedAt: "desc" },
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
     const documentType = typeof body.documentType === "string" ? body.documentType.trim() : "";
     if (!title || !documentType) return NextResponse.json({ error: "Doküman adı ve türü zorunludur." }, { status: 400 });
 
+    if (!canEditDocument(auth.user!, typeof body.ownerUnitId === "string" ? body.ownerUnitId : null)) return NextResponse.json({ error: "Bu birimde doküman oluşturma yetkiniz yok." }, { status: 403 });
     if (body.ownerUnitId) {
       const owner = await prisma.orgUnit.findFirst({ where: { id: body.ownerUnitId, isActive: true }, select: { id: true } });
       if (!owner) return NextResponse.json({ error: "Seçilen sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
@@ -58,7 +60,7 @@ export async function POST(request: NextRequest) {
       include: { ownerUnit: true }
     });
     await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: document.id, action: "CREATED", details: { recordNumber: document.recordNumber } }
+      data: { entityType: "Document", entityId: document.id, actorId: auth.user!.id, action: "CREATED", details: { recordNumber: document.recordNumber } }
     });
     return NextResponse.json({ data: document }, { status: 201 });
   } catch {
