@@ -28,7 +28,11 @@ Kimlik doğrulama, oturum yönetimi ve ilk sistem/birim rol kontrolleri [Erişim
 
 ## Hesap güvenliği
 
-Kullanıcılar `/account` ekranından mevcut parolalarını doğrulayarak parolalarını değiştirebilir, etkin oturumlarını görüntüleyebilir ve istedikleri oturumu iptal edebilir. Parola değişikliğinde diğer etkin oturumlar iptal edilir. Parola sıfırlama/e-posta daveti ve MFA henüz uygulanmamıştır.
+Kullanıcılar `/account` ekranından parolalarını değiştirebilir ve etkin oturumlarını yönetebilir. `/forgot-password` tek kullanımlık parola yenileme bağlantısı gönderir; `/users/invite` yönetici tarafından e-posta daveti oluşturur; davet alan kişi `/accept-invitation` üzerinden kendi parolasını belirler. Parola sıfırlama bağlantısı 30 dakika, davet bağlantısı 48 saat geçerlidir; token veritabanında yalnızca SHA-256 özetiyle saklanır. Parola sıfırlamada mevcut oturumlar iptal edilir.
+
+Parola kurtarma ve davet için Resend e-posta hizmeti gerekir. `.env` dosyasında `RESEND_API_KEY`, doğrulanmış gönderici adresi `EMAIL_FROM` ve HTTPS taban adresi `APP_BASE_URL` tanımlanmalıdır. `.env.example` içindeki örnek değerler gerçek kimlik bilgisi değildir. E-posta hizmeti yapılandırılmadıysa işlemler gönderilmiş gibi gösterilmez.
+
+Giriş denemeleri e-posta tanımlayıcısı ve istemci IP özeti üzerinden 15 dakikalık pencerede sınırlandırılır; eski deneme kayıtları giriş akışında temizlenir. IP tabanlı sınırın güvenilir olması için uygulama, istemci tarafından sağlanan yönlendirme başlıklarını temizleyip kendi `x-forwarded-for` değerini yazan güvenilir bir ters vekil arkasında çalıştırılmalıdır. MFA henüz uygulanmamıştır.
 
 ## Mevcut geliştirme kapsamı
 
@@ -54,11 +58,11 @@ Aktarım, ENV-001–ENV-061 envanter kimliklerini ayrı bir eski kayıt alanınd
 
 Bu uygulama henüz üretim ortamına hazır değildir. Gerçek kayıtları veya kişisel verileri yüklemeyin.
 
-- MFA, oturum açma denemeleri için kalıcı hız sınırlama/hesap kilitleme ve güvenlik testi
+- MFA, kalıcı hız sınırlama izleme ve kapsamlı güvenlik testi
 - Güvenli dosya yükleme ve kalıcı nesne depolama (S3 uyumlu veya eşdeğer)
 - Üretim veritabanı, kontrollü migration planı, yedekleme ve geri yükleme testi
 - Mevcut dokümanların dosya/sürüm doğrulaması ve 61 kayıtlık envanter aktarımının kontrollü kabulü
 - KVKK ve ilgili sözleşmesel/kurumsal yükümlülükler için güvenlik ve veri koruma değerlendirmesi
 - Güvenlik testleri, bağımlılık denetimi ve üretim dağıtımı
 
-API uçları oturum denetimi ve temel birim/rol kontrolleriyle korunmaktadır. İlk yönetici hesabı, veritabanında henüz kullanıcı yokken BOOTSTRAP_SECRET başlığıyla /api/auth/bootstrap uç noktasına bir defa gönderilen kurulum isteğiyle oluşturulur. Bu gizli değer en az 32 karakter olmalı, güvenli bir parola yöneticisinde saklanmalı ve ilk kurulumdan sonra ortam değişkeninden kaldırılmalıdır. Kullanıcılar daha sonra yönetici hesabıyla /api/users üzerinden oluşturulur. Bu geliştirme sürümü henüz MFA, kalıcı hız sınırlama/hesap kilitleme, kapsamlı rol matrisi testi veya üretim güvenlik denetimi içermemektedir. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
+API uçları oturum denetimi ve temel birim/rol kontrolleriyle korunmaktadır. İlk yönetici hesabı, veritabanında henüz kullanıcı yokken BOOTSTRAP_SECRET başlığıyla /api/auth/bootstrap uç noktasına bir defa gönderilen kurulum isteğiyle oluşturulur. Bu gizli değer en az 32 karakter olmalı, güvenli bir parola yöneticisinde saklanmalı ve ilk kurulumdan sonra ortam değişkeninden kaldırılmalıdır. Kullanıcılar daha sonra yönetici hesabıyla /api/users üzerinden oluşturulur. Bu geliştirme sürümü henüz MFA, kapsamlı rol matrisi testi veya üretim güvenlik denetimi içermemektedir. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
