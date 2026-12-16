@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canEditDocument, canReadDocument } from "@/lib/auth";
+import { requireSession, canEditDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "EXTERNAL_REFERENCE_ADDED", details: { sourceTitle, sourceUrl: body.sourceUrl || null } }
+        data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "EXTERNAL_REFERENCE_ADDED", details: { sourceTitle, sourceUrl: body.sourceUrl || null } }
       });
       return created;
     });
