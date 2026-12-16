@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { getApplicationBaseUrl, sendTransactionalEmail } from "@/lib/email";
+import { getApplicationBaseUrl, isTransactionalEmailConfigured, sendTransactionalEmail } from "@/lib/email";
 
 export const runtime = "nodejs";
 
@@ -12,6 +12,7 @@ export async function POST(request: NextRequest) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return NextResponse.json({ data: { accepted: true } });
     }
+    if (!isTransactionalEmailConfigured()) throw new Error("EMAIL_PROVIDER_NOT_CONFIGURED");
     const baseUrl = getApplicationBaseUrl();
     const user = await prisma.userAccount.findUnique({ where: { email }, select: { id: true, email: true, isActive: true } });
     if (!user || !user.isActive) return NextResponse.json({ data: { accepted: true } });
