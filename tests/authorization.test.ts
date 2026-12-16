@@ -9,7 +9,9 @@ import {
   canRemoveDocumentOwner,
   hasSystemRole,
   hasUnitRole,
-  isSystemAdministrator
+  isSystemAdministrator,
+  isValidSystemAccountRole,
+  isValidUnitMembershipRole
 } from "../src/lib/authorization";
 
 const user = (systemRole = "USER", memberships: Array<{unitId:string;role:string}> = []) => ({
@@ -126,4 +128,18 @@ test("only GOVERNANCE_ADMIN can manage explicit confidentiality grants", () => {
   assert.equal(canManageDocumentAccess(user("ADMIN")), false);
   assert.equal(canManageDocumentAccess(user("UNIT_MANAGER", [{unitId:"unit-a",role:"UNIT_MANAGER"}])), false);
   assert.equal(canManageDocumentAccess(user("USER")), false);
+});
+
+
+test("system account roles and organizational-unit membership roles are separate", () => {
+  for (const role of ["USER", "ADMIN", "GOVERNANCE_ADMIN"]) {
+    assert.equal(isValidSystemAccountRole(role), true);
+  }
+  for (const role of ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"]) {
+    assert.equal(isValidSystemAccountRole(role), false);
+    assert.equal(isValidUnitMembershipRole(role), true);
+  }
+  assert.equal(isValidUnitMembershipRole("GOVERNANCE_ADMIN"), false);
+  assert.equal(isValidSystemAccountRole("UNKNOWN"), false);
+  assert.equal(isValidUnitMembershipRole(null), false);
 });
