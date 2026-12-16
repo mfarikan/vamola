@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Unit = { id: string; code: string; name: string };
 type User = { id: string; email: string; displayName: string; systemRole: string; isActive: boolean; memberships: Array<{ id: string; unitId: string; role: string; unit: { code: string; name: string } }> };
 
-const roles = ["USER", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
+const roles = ["USER", "ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
 const unitRoles = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"];
 
 export default function UsersPage() {
