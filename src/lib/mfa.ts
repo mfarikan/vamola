@@ -56,7 +56,7 @@ export function generateTotpSecret() {
   return base32Encode(randomBytes(20));
 }
 
-export function verifyTotp(secret: string, code: string, now = Date.now()) {
+export function matchingTotpStep(secret: string, code: string, now = Date.now()): number | null {
   if (!/^\d{6}$/.test(code)) return false;
   const key = base32Decode(secret);
   const counter = Math.floor(now / 30000);
@@ -67,9 +67,13 @@ export function verifyTotp(secret: string, code: string, now = Date.now()) {
     const position = digest[digest.length - 1] & 0x0f;
     const binary = ((digest[position] & 0x7f) << 24) | ((digest[position + 1] & 0xff) << 16) | ((digest[position + 2] & 0xff) << 8) | (digest[position + 3] & 0xff);
     const expected = String(binary % 1000000).padStart(6, "0");
-    if (expected === code) return true;
+    if (expected === code) return counter + offset;
   }
-  return false;
+  return null;
+}
+
+export function verifyTotp(secret: string, code: string, now = Date.now()) {
+  return matchingTotpStep(secret, code, now) !== null;
 }
 
 export function hashBackupCode(code: string) {
