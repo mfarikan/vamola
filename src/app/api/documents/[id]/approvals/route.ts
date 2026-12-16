@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canReadDocument, canEditDocument, canReviewDocument, hasSystemRole } from "@/lib/auth";
+import { requireSession, canReadDocument, canReviewDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -39,7 +39,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Sorumlu birim veya atanmış kullanıcı belirtilmelidir." }, { status: 400 });
     }
 
-    const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
+    const document = await prisma.document.findUnique({ where: { id }, select: { id: true, ownerUnitId: true } });
+    if (document && !canReviewDocument(auth.user!, document.ownerUnitId)) return NextResponse.json({ error: "Onay görevi oluşturma yetkiniz yok." }, { status: 403 });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
 
     if (body.responsibleUnitId) {
@@ -63,7 +64,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         include: { assignee: true, responsibleUnit: true }
       });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "APPROVAL_TASK_CREATED", details: { taskId: created.id, responsibleUnitId: created.responsibleUnitId, assigneeId: created.assigneeId, sequence: created.sequence } }
+        data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "APPROVAL_TASK_CREATED", details: { taskId: created.id, responsibleUnitId: created.responsibleUnitId, assigneeId: created.assigneeId, sequence: created.sequence } }
       });
       return created;
     });
