@@ -27,3 +27,12 @@ ALTER TABLE "DocumentAccessGrant"
 ALTER TABLE "DocumentAccessGrant"
   ADD CONSTRAINT "DocumentAccessGrant_exactly_one_subject_check"
   CHECK (("userId" IS NOT NULL)::integer + ("unitId" IS NOT NULL)::integer = 1);
+
+-- PostgreSQL partial unique indexes prevent duplicate direct-user and unit grants.
+CREATE UNIQUE INDEX "DocumentAccessGrant_documentId_userId_unique"
+  ON "DocumentAccessGrant"("documentId", "userId")
+  WHERE "userId" IS NOT NULL;
+
+CREATE UNIQUE INDEX "DocumentAccessGrant_documentId_unitId_unique"
+  ON "DocumentAccessGrant"("documentId", "unitId")
+  WHERE "unitId" IS NOT NULL;
