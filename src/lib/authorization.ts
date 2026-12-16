@@ -49,3 +49,7 @@ export function canDecideApprovalTask(
 export function isSystemAdministrator(user: AccessUser) {
   return user.systemRole === "ADMIN";
 }
+
+export function canRemoveDocumentOwner(user: AccessUser) {
+  return GLOBAL_DOCUMENT_ROLES.includes(user.systemRole as typeof GLOBAL_DOCUMENT_ROLES[number]);
+}
