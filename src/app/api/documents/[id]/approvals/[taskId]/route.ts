@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canReadDocument, canEditDocument, canReviewDocument, hasSystemRole } from "@/lib/auth";
+import { requireSession, canReviewDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -20,6 +20,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const task = await tx.approvalTask.findFirst({ where: { id: taskId, documentId: id } });
       if (!task) throw new Error("APPROVAL_TASK_NOT_FOUND");
       if (task.state !== "PENDING") throw new Error("APPROVAL_ALREADY_DECIDED");
+      const document = await tx.document.findUnique({ where: { id }, select: { ownerUnitId: true } });
+      if (!document || !canReviewDocument(auth.user!, document.ownerUnitId)) throw new Error("APPROVAL_FORBIDDEN");
+      if (task.assigneeId && task.assigneeId !== auth.user!.id && !auth.user!.memberships.some(m => m.unitId === task.responsibleUnitId && ["UNIT_MANAGER", "REVIEWER"].includes(m.role))) throw new Error("APPROVAL_FORBIDDEN");
 
       if (state === "APPROVED") {
         const unresolvedEarlier = await tx.approvalTask.count({
@@ -36,7 +39,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
       const result = await tx.approvalTask.findUniqueOrThrow({ where: { id: taskId } });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "APPROVAL_DECIDED", details: { taskId, state, decisionNote: note } }
+        data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "APPROVAL_DECIDED", details: { taskId, state, decisionNote: note } }
       });
       return result;
     }, { isolationLevel: "Serializable" });
@@ -44,6 +47,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ data: updated });
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
+    if (code === "APPROVAL_FORBIDDEN") return NextResponse.json({ error: "Bu onay görevinde karar verme yetkiniz yok." }, { status: 403 });
     if (code === "APPROVAL_TASK_NOT_FOUND") return NextResponse.json({ error: "Onay görevi bulunamadı." }, { status: 404 });
     if (code === "APPROVAL_ALREADY_DECIDED") return NextResponse.json({ error: "Bu görev için daha önce karar verilmiş." }, { status: 409 });
     if (code === "APPROVAL_SEQUENCE_BLOCKED") return NextResponse.json({ error: "Önceki onay adımları tamamlanmadan bu görev onaylanamaz." }, { status: 409 });
