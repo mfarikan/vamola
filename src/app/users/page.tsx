@@ -68,7 +68,7 @@ export default function UsersPage() {
       </form>
     </section>
     <section className="panel">
-      <div className="panel-head"><div><h3>Kullanıcı listesi</h3><p>{users.length} hesap</p></div></div>
+      <div className="panel-head"><div><h3>Kullanıcı listesi</h3><p>{users.length} hesap</p></div><a className="primary" href="/users/invite">＋ Kullanıcı davet et</a></div>
       <div className="table-wrap"><table><thead><tr><th>KULLANICI</th><th>SİSTEM ROLÜ</th><th>BİRİM ÜYELİKLERİ</th><th>HESAP</th><th></th></tr></thead>
       <tbody>{users.map(user=><tr key={user.id}><td><b>{user.displayName}</b><small>{user.email}</small></td><td>{user.systemRole}</td><td>{user.memberships.map(m=><div key={m.id}>{m.unit.code} · {m.unit.name} / {m.role}</div>)}</td><td>{user.isActive ? "Etkin" : "Pasif"}</td><td><button className="row-action" onClick={()=>void toggle(user)}>{user.isActive ? "Pasifleştir" : "Etkinleştir"}</button></td></tr>)}</tbody></table></div>
     </section>
