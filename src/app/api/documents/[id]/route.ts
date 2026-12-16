@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canEditDocument, canReviewDocument, canRemoveDocumentOwner } from "@/lib/auth";
+import { requireSession, canReadDocument, canEditDocument, canReviewDocument, canRemoveDocumentOwner } from "@/lib/auth";
 import { readDocumentResponse } from "@/lib/document-access-api";
 
 export const runtime = "nodejs";
