@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, canReadDocument, canEditDocument, canReviewDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -30,6 +30,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
       }
     });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+    if (!canReadDocument(auth.user!, document.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
     return NextResponse.json({ data: document });
   } catch {
     return NextResponse.json({ error: "Kayıt alınamadı." }, { status: 503 });
@@ -44,9 +45,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = await request.json();
     const current = await prisma.document.findUnique({ where: { id } });
     if (!current) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+    if (!canEditDocument(auth.user!, current.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı düzenleme yetkiniz yok." }, { status: 403 });
 
     if (body.action === "TRANSITION") {
       const nextStatus = String(body.status || "");
+      if (nextStatus === "APPROVED" && !canReviewDocument(auth.user!, current.ownerUnitId)) return NextResponse.json({ error: "Onay yetkiniz yok." }, { status: 403 });
       if (!transitions[current.status]?.includes(nextStatus)) {
         return NextResponse.json({ error: `${current.status} durumundan ${nextStatus} durumuna geçişe izin verilmiyor.` }, { status: 409 });
       }
@@ -58,7 +61,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         if (changed.count !== 1) throw new Error("DOCUMENT_STATE_CONFLICT");
         const result = await tx.document.findUniqueOrThrow({ where: { id } });
         await tx.auditEvent.create({
-          data: { entityType: "Document", entityId: id, action: "STATUS_CHANGED", details: { from: current.status, to: nextStatus, note: typeof body.note === "string" ? body.note.trim().slice(0, 4000) || null : null } }
+          data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "STATUS_CHANGED", details: { from: current.status, to: nextStatus, note: typeof body.note === "string" ? body.note.trim().slice(0, 4000) || null : null } }
         });
         return result;
       }, { isolationLevel: "Serializable" });
@@ -96,7 +99,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const updated = await prisma.$transaction(async tx => {
       const result = await tx.document.update({ where: { id }, data: data as never });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "UPDATED", details: { fields: Object.keys(data) } }
+        data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "UPDATED", details: { fields: Object.keys(data) } }
       });
       return result;
     });
