@@ -16,7 +16,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
     const tasks = await prisma.approvalTask.findMany({
       where: { documentId: id },
-      include: { assignee: true, responsibleUnit: true },
+      include: { assignee: { select: { id: true, email: true, displayName: true, isActive: true } }, responsibleUnit: true },
       orderBy: [{ sequence: "asc" }, { createdAt: "asc" }]
     });
     return NextResponse.json({ data: tasks });
@@ -48,8 +48,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!unit) return NextResponse.json({ error: "Sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
     }
     if (body.assigneeId) {
-      const assignee = await prisma.userAccount.findFirst({ where: { id: body.assigneeId, isActive: true }, select: { id: true } });
+      const assignee = await prisma.userAccount.findFirst({ where: { id: body.assigneeId, isActive: true }, select: { id: true, memberships: { where: { validTo: null }, select: { unitId: true } } } });
       if (!assignee) return NextResponse.json({ error: "Atanan kullanıcı bulunamadı veya aktif değil." }, { status: 400 });
+      if (body.responsibleUnitId && !assignee.memberships.some(m => m.unitId === body.responsibleUnitId)) return NextResponse.json({ error: "Atanan kullanıcının sorumlu birimde etkin üyeliği bulunmalıdır." }, { status: 400 });
     }
 
     const task = await prisma.$transaction(async tx => {
