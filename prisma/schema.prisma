@@ -148,6 +148,7 @@ model UserAccount {
   memberships UserUnitMembership[]
   approvals   ApprovalTask[]
   sessions    AuthSession[]
+  passwordResetTokens PasswordResetToken[]
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 }
@@ -226,4 +227,29 @@ model RetentionEvent {
   document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   @@index([documentId, createdAt])
   @@index([reviewDate])
+}
+
+
+model PasswordResetToken {
+  id        String      @id @default(cuid())
+  tokenHash String      @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime    @default(now())
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  identifier  String
+  ipHash      String
+  attemptedAt DateTime @default(now())
+  succeeded   Boolean  @default(false)
+
+  @@index([identifier, attemptedAt])
+  @@index([ipHash, attemptedAt])
 }
