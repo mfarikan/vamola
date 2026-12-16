@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -11,6 +12,8 @@ const allowedActions = new Set([
 ]);
 
 export async function GET(request: NextRequest) {
+  const auth = await requireSession();
+  if (auth.response) return auth.response;
   try {
     const params = request.nextUrl.searchParams;
     const page = Math.max(1, Math.min(10000, Number(params.get("page") || 1)));
