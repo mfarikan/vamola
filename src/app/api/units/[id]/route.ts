@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, hasSystemRole } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
+  if (auth.user!.systemRole !== "GOVERNANCE_ADMIN") return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const { id } = await params;
     const unit = await prisma.orgUnit.findUnique({
@@ -28,7 +28,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
+  if (auth.user!.systemRole !== "GOVERNANCE_ADMIN") return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const { id } = await params;
     const body = await request.json();

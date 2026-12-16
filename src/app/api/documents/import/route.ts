@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canReadDocument, canEditDocument, canReviewDocument, hasSystemRole } from "@/lib/auth";
+import { requireSession, canReadDocument, canEditDocument, canReviewDocument } from "@/lib/auth";
 import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -65,7 +65,7 @@ function parseDate(value: string) {
 export async function POST(request: Request) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Envanter aktarımı için yönetim yetkisi gerekir." }, { status: 403 });
+  if (auth.user!.systemRole !== "GOVERNANCE_ADMIN") return NextResponse.json({ error: "Envanter aktarımı için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const body = await request.json();
     const rows = body.records as ImportRow[];

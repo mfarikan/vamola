@@ -17,6 +17,8 @@ export default function Home() {
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [allUnits, setAllUnits] = useState<Unit[]>([]);
+  const [canManageUnits, setCanManageUnits] = useState(false);
+  const [currentSystemRole, setCurrentSystemRole] = useState("USER");
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
   const [unitEditForm, setUnitEditForm] = useState({code:"",name:"",parentId:""});
   const [unitHistory, setUnitHistory] = useState<Array<{id:string;action:string;oldName:string|null;newName:string|null;oldCode:string|null;newCode:string|null;note:string|null;changedAt:string}>>([]);
@@ -39,16 +41,19 @@ export default function Home() {
     setLoading(true);
     setError("");
     try {
-      const [docsRes, unitsRes, allUnitsRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units"), fetch("/api/units?includeInactive=true")]);
+      const [docsRes, unitsRes, allUnitsRes, sessionRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units"), fetch("/api/units?includeInactive=true"), fetch("/api/auth/session")]);
       const docs = await docsRes.json();
       const org = await unitsRes.json();
       const allOrg = await allUnitsRes.json();
+      const session = await sessionRes.json();
       if (!docsRes.ok) throw new Error(docs.error || "Dokümanlar yüklenemedi.");
       if (!unitsRes.ok) throw new Error(org.error || "Birimler yüklenemedi.");
       if (!allUnitsRes.ok) throw new Error(allOrg.error || "Organizasyon kayıtları yüklenemedi.");
       setDocuments(docs.data);
       setUnits(org.data);
       setAllUnits(allOrg.data);
+      setCurrentSystemRole(sessionRes.ok && typeof session.data?.systemRole === "string" ? session.data.systemRole : "USER");
+      setCanManageUnits(sessionRes.ok && session.data?.systemRole === "GOVERNANCE_ADMIN");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sunucuya ulaşılamadı.");
     } finally { setLoading(false); }
@@ -208,16 +213,16 @@ export default function Home() {
         <div className="nav-label">ÇALIŞMA ALANI</div>
         <a className="nav-item active" href="#"><span>▦</span> Genel Bakış</a>
         <a className="nav-item" href="#documents"><span>▤</span> Dokümanlar</a>
-        <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>
-        <a className="nav-item" href="/users"><span>♙</span> Kullanıcılar</a>
+        {["ADMIN","GOVERNANCE_ADMIN"].includes(currentSystemRole) && <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>}
+        {currentSystemRole === "ADMIN" && <a className="nav-item" href="/users"><span>♙</span> Kullanıcılar</a>}
         <a className="nav-item" href="/account"><span>⚿</span> Hesap güvenliği</a>
-        <a className="nav-item" href="/access-control"><span>◈</span> Gizlilik erişimleri</a>
+        {currentSystemRole === "GOVERNANCE_ADMIN" && <a className="nav-item" href="/access-control"><span>◈</span> Gizlilik erişimleri</a>}
         <a className="nav-item" href="#units"><span>⌂</span> Organizasyon</a>
         <div className="sidebar-bottom"><div className="system-dot" /> Sistem çekirdeği <span>v0.1</span></div>
       </aside>
 
       <section className="main">
-        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button><button className="subtle" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}}>Oturumu kapat</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
+        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span>{currentSystemRole === "GOVERNANCE_ADMIN" && <button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button>}<button className="subtle" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}}>Oturumu kapat</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
         {error && <div className="alert">{error}</div>}
         <div className="intro"><div><h2>Kurumsal bilgi, tek merkezde.</h2><p>Dokümanların kaydı, sınıflandırılması ve yaşam döngüsü için merkezi çalışma alanı.</p></div><span className="intro-symbol">V.</span></div>
 
@@ -237,8 +242,8 @@ export default function Home() {
         </section>
 
         <section className="panel units-panel" id="units">
-          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span><button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button></div></div>
-          {allUnits.length ? <div className="org-unit-table">{allUnits.map(u => <div className={"org-unit-row "+(!u.isActive?"inactive-unit":"")} key={u.id}><div className="org-unit-name"><b>{u.code}</b><span>{u.name}</span><small>{u.parentId ? "Üst birim: "+(allUnits.find(p=>p.id===u.parentId)?.name || "Birim") : "Üst birim yok"}</small></div><span className={"unit-state "+(u.isActive?"active":"inactive")}>{u.isActive?"Aktif":"Pasif"}</span><div className="org-unit-actions"><button className="row-action" onClick={()=>{setEditingUnit(u);setUnitEditForm({code:u.code,name:u.name,parentId:u.parentId || ""});setUnitHistory([]);void loadUnitHistory(u.id);}}>Düzenle</button>{u.isActive ? <button className="row-action reject-action" onClick={()=>void deactivateUnit(u)}>Pasifleştir</button> : <button className="row-action" onClick={()=>void updateUnit(u.id,{isActive:true})}>Yeniden etkinleştir</button>}</div></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
+          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span>{canManageUnits && <button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button>}</div></div>
+          {allUnits.length ? <div className="org-unit-table">{allUnits.map(u => <div className={"org-unit-row "+(!u.isActive?"inactive-unit":"")} key={u.id}><div className="org-unit-name"><b>{u.code}</b><span>{u.name}</span><small>{u.parentId ? "Üst birim: "+(allUnits.find(p=>p.id===u.parentId)?.name || "Birim") : "Üst birim yok"}</small></div><span className={"unit-state "+(u.isActive?"active":"inactive")}>{u.isActive?"Aktif":"Pasif"}</span>{canManageUnits && <div className="org-unit-actions"><button className="row-action" onClick={()=>{setEditingUnit(u);setUnitEditForm({code:u.code,name:u.name,parentId:u.parentId || ""});setUnitHistory([]);void loadUnitHistory(u.id);}}>Düzenle</button>{u.isActive ? <button className="row-action reject-action" onClick={()=>void deactivateUnit(u)}>Pasifleştir</button> : <button className="row-action" onClick={()=>void updateUnit(u.id,{isActive:true})}>Yeniden etkinleştir</button>}</div>}</div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
         </section>
         <footer>VAMOLA · Doküman ve Kayıt Yönetim Sistemi <span>İlk geliştirme sürümü</span></footer>
       </section>

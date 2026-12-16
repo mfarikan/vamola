@@ -73,3 +73,4 @@ jobs:
           API_BASE_URL: http://127.0.0.1:3000
           DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
           MFA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+

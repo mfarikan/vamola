@@ -58,3 +58,4 @@ test("MFA password-only challenge remains rate-limited until second factor succe
   assert.equal(blocked.headers.get("retry-after"), "900");
   assert.equal(await prisma.authSession.count({ where: { userId } }), 0);
 });
+

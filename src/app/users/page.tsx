@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 type Unit = { id: string; code: string; name: string; isActive: boolean };
 type User = { id: string; email: string; displayName: string; systemRole: string; isActive: boolean; mfaEnabled: boolean; memberships: Array<{ id: string; unitId: string; role: string; unit: { code: string; name: string; isActive: boolean } }> };
 
-const roles = ["USER", "ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
+const roles = ["USER", "ADMIN", "GOVERNANCE_ADMIN"];
 const unitRoles = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"];
 
 export default function UsersPage() {
@@ -45,7 +45,7 @@ export default function UsersPage() {
     finally { setBusy(false); }
   }
 
-  function startEdit(user: User) { setEditingUser(user); setEditRole(user.systemRole); setEditMemberships(user.memberships.map(m=>({unitId:m.unitId,role:m.role}))); }
+  function startEdit(user: User) { setEditingUser(user); setEditRole(roles.includes(user.systemRole) ? user.systemRole : "USER"); setEditMemberships(user.memberships.map(m=>({unitId:m.unitId,role:m.role}))); }
 
   async function saveEdit(event: React.FormEvent) {
     event.preventDefault(); if (!editingUser) return; setBusy(true); setError("");
