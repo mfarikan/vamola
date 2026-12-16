@@ -48,7 +48,7 @@ export function createDocumentAccessHandlers({ requireSession, prisma }: Depende
       if (unitId && !await prisma.orgUnit.findFirst({ where: { id: unitId, isActive: true }, select: { id: true } })) return NextResponse.json({ error: "Etkin organizasyon birimi bulunamadı." }, { status: 400 });
       const existing = await prisma.documentAccessGrant.findFirst({ where: { documentId: id, userId, unitId } });
       if (existing) return NextResponse.json({ data: existing }, { status: 200 });
-      const grant = await prisma.$transaction(async tx => {
+      const grant = await prisma.$transaction(async (tx: any) => {
         const created = await tx.documentAccessGrant.create({ data: { documentId: id, userId, unitId, grantedBy: auth.user!.id } });
         await tx.auditEvent.create({ data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "ACCESS_GRANTED", details: { grantId: created.id, userId, unitId } } });
         return created;
