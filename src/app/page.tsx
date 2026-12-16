@@ -209,12 +209,13 @@ export default function Home() {
         <a className="nav-item active" href="#"><span>▦</span> Genel Bakış</a>
         <a className="nav-item" href="#documents"><span>▤</span> Dokümanlar</a>
         <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>
+        <a className="nav-item" href="/users"><span>♙</span> Kullanıcılar</a>
         <a className="nav-item" href="#units"><span>⌂</span> Organizasyon</a>
         <div className="sidebar-bottom"><div className="system-dot" /> Sistem çekirdeği <span>v0.1</span></div>
       </aside>
 
       <section className="main">
-        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
+        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button><button className="subtle" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}}>Oturumu kapat</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
         {error && <div className="alert">{error}</div>}
         <div className="intro"><div><h2>Kurumsal bilgi, tek merkezde.</h2><p>Dokümanların kaydı, sınıflandırılması ve yaşam döngüsü için merkezi çalışma alanı.</p></div><span className="intro-symbol">V.</span></div>
 
