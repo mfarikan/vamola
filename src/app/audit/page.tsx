@@ -16,7 +16,7 @@ type AuditRow = {
 type Result = { data: AuditRow[]; pagination: { page: number; pageSize: number; total: number; totalPages: number } };
 const actionLabels: Record<string,string> = {
   CREATED:"Kayıt oluşturuldu", UPDATED:"Metadata güncellendi", STATUS_CHANGED:"Durum değiştirildi",
-  VERSION_ADDED:"Sürüm eklendi", REFERENCE_ADDED:"Dış kaynak eklendi",
+  VERSION_CREATED:"Sürüm eklendi", EXTERNAL_REFERENCE_ADDED:"Dış kaynak eklendi",
   APPROVAL_TASK_CREATED:"Onay görevi oluşturuldu", APPROVAL_DECIDED:"Onay kararı verildi",
   RETENTION_EVENT_CREATED:"Saklama olayı kaydedildi", UNIT_CREATED:"Birim oluşturuldu",
   UNIT_UPDATED:"Birim güncellendi", UNIT_DEACTIVATED:"Birim pasifleştirildi",
