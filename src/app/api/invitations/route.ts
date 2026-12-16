@@ -2,12 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomBytes, createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { isValidSystemAccountRole, isValidUnitMembershipRole } from "@/lib/authorization";
 import { getApplicationBaseUrl, isTransactionalEmailConfigured, sendTransactionalEmail } from "@/lib/email";
 
 export const runtime = "nodejs";
-const systemRoles = ["USER", "ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
-const unitRoles = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"];
-
 export async function POST(request: NextRequest) {
   const actor = await getSession();
   if (!actor) return NextResponse.json({ error: "Oturum açmanız gerekiyor." }, { status: 401 });
@@ -20,10 +18,10 @@ export async function POST(request: NextRequest) {
     const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
     const systemRole = typeof body.systemRole === "string" ? body.systemRole : "USER";
     const memberships = Array.isArray(body.memberships) ? body.memberships : [];
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || displayName.length < 2 || displayName.length > 120 || !systemRoles.includes(systemRole) || memberships.length > 50) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || displayName.length < 2 || displayName.length > 120 || !isValidSystemAccountRole(systemRole) || memberships.length > 50) {
       return NextResponse.json({ error: "Davet bilgileri geçersiz." }, { status: 400 });
     }
-    if (memberships.some((m: any) => !m || typeof m.unitId !== "string" || !unitRoles.includes(m.role)) || new Set(memberships.map((m: any) => m.unitId)).size !== memberships.length) {
+    if (memberships.some((m: any) => !m || typeof m.unitId !== "string" || !isValidUnitMembershipRole(m.role)) || new Set(memberships.map((m: any) => m.unitId)).size !== memberships.length) {
       return NextResponse.json({ error: "Birim üyeliği veya rolü geçersiz." }, { status: 400 });
     }
     await prisma.userInvitation.deleteMany({ where: { email, OR: [{ expiresAt: { lt: new Date() } }, { acceptedAt: { not: null }, createdAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }] } });
