@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canEditDocument, canReadDocument } from "@/lib/auth";
+import { requireSession, canEditDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -36,12 +36,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           fileUrl: body.fileUrl || null,
           checksum: body.checksum || null,
           changeNote: typeof body.changeNote === "string" ? body.changeNote.trim() || null : null,
-          createdBy: body.actorId || null
+          createdBy: auth.user!.id
         }
       });
       await tx.document.update({ where: { id }, data: { currentVersion: versionLabel } });
       await tx.auditEvent.create({
-        data: { entityType: "Document", entityId: id, action: "VERSION_CREATED", actorId: body.actorId || null, details: { versionLabel, fileName: body.fileName || null } }
+        data: { entityType: "Document", entityId: id, action: "VERSION_CREATED", actorId: auth.user!.id, details: { versionLabel, fileName: body.fileName || null } }
       });
       return created;
     });
