@@ -39,7 +39,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
       if (body.isActive === false) await tx.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       const user = await tx.userAccount.update({
-        where: { id }, data,
+        where: { id }, data: data as never,
         select: { id: true, email: true, displayName: true, systemRole: true, isActive: true }
       });
       await tx.auditEvent.create({ data: { entityType: "UserAccount", entityId: id, actorId: actor.id, action: "USER_ACCESS_UPDATED", details: { fields: Object.keys(data), membershipsReplaced: Array.isArray(memberships) } } });
