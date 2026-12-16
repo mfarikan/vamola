@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canReadDocument, canEditDocument, canReviewDocument } from "@/lib/auth";
+import { requireSession, canReadDocument, canEditDocument, canReviewDocument, canRemoveDocumentOwner } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -86,7 +86,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         return NextResponse.json({ error: "Sorumlu birim seçimi geçersiz." }, { status: 400 });
       }
       const nextOwnerUnitId = typeof body.ownerUnitId === "string" && body.ownerUnitId ? body.ownerUnitId : null;
-      const globalOwnerAdministrator = auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN";
+      const globalOwnerAdministrator = canRemoveDocumentOwner(auth.user!);
       if (!nextOwnerUnitId && current.ownerUnitId && !globalOwnerAdministrator) {
         return NextResponse.json({ error: "Sorumlu birim atamasını yalnızca sistem veya yönetişim yöneticisi kaldırabilir." }, { status: 403 });
       }
