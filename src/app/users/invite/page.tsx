@@ -2,7 +2,7 @@
 
 import { useEffect,useState } from "react";
 type Unit={id:string;code:string;name:string};
-const systemRoles=["USER","ADMIN","GOVERNANCE_ADMIN","UNIT_MANAGER","EDITOR","REVIEWER","VIEWER"];
+const systemRoles=["USER","ADMIN","GOVERNANCE_ADMIN"];
 const unitRoles=["UNIT_MANAGER","DOCUMENT_OWNER","EDITOR","REVIEWER","VIEWER"];
 export default function InviteUserPage(){
  const [units,setUnits]=useState<Unit[]>([]);
