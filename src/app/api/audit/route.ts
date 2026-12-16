@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, hasSystemRole, canReadDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -14,6 +14,7 @@ const allowedActions = new Set([
 export async function GET(request: NextRequest) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
+  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Denetim kayıtlarına erişim için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const params = request.nextUrl.searchParams;
     const page = Math.max(1, Math.min(10000, Number(params.get("page") || 1)));
