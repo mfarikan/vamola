@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomBytes, createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 
@@ -15,9 +15,7 @@ export async function POST(request: NextRequest) {
     }
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const passwordHash = await bcrypt.hash(password, 12);
-    const replacementToken = randomBytes(32).toString("base64url");
-    const replacementHash = createHash("sha256").update(replacementToken).digest("hex");
-    const result = await prisma.$transaction(async tx => {
+    await prisma.$transaction(async tx => {
       const record = await tx.passwordResetToken.findFirst({
         where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() }, user: { isActive: true } },
         select: { id: true, userId: true }
@@ -32,7 +30,6 @@ export async function POST(request: NextRequest) {
       await tx.authSession.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } });
       await tx.auditEvent.create({ data: { entityType: "UserAccount", entityId: record.userId, actorId: record.userId, action: "PASSWORD_RESET" } });
-      return { userId: record.userId };
     });
     return NextResponse.json({ data: { reset: true } });
   } catch (error) {
