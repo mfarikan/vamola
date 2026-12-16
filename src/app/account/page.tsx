@@ -1,68 +1,24 @@
 "use client";
-
-import { useEffect, useState } from "react";
-
-type Session = { id: string; createdAt: string; expiresAt: string; current: boolean };
-
-export default function AccountPage() {
-  const [sessions,setSessions]=useState<Session[]>([]);
-  const [currentPassword,setCurrentPassword]=useState("");
-  const [newPassword,setNewPassword]=useState("");
-  const [confirmPassword,setConfirmPassword]=useState("");
-  const [message,setMessage]=useState("");
-  const [error,setError]=useState("");
-  const [busy,setBusy]=useState(false);
-
-  async function load() {
-    const r=await fetch("/api/account/sessions"); const j=await r.json();
-    if(!r.ok) throw new Error(j.error || "Oturumlar yüklenemedi.");
-    setSessions(j.data);
-  }
-  useEffect(()=>{void load().catch(e=>setError(e.message));},[]);
-
-  async function changePassword(e:React.FormEvent) {
-    e.preventDefault(); setError(""); setMessage("");
-    if(newPassword!==confirmPassword){setError("Yeni parola tekrarı eşleşmiyor.");return;}
-    setBusy(true);
-    try{
-      const r=await fetch("/api/account/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({currentPassword,newPassword})});
-      const j=await r.json(); if(!r.ok) throw new Error(j.error || "Parola değiştirilemedi.");
-      setCurrentPassword("");setNewPassword("");setConfirmPassword("");
-      setMessage("Parola değiştirildi. Diğer etkin oturumlar kapatıldı.");
-      await load();
-    }catch(e){setError(e instanceof Error?e.message:"Parola değiştirilemedi.");}
-    finally{setBusy(false);}
-  }
-
-  async function revoke(id:string) {
-    setError("");setMessage("");
-    try{
-      const r=await fetch("/api/account/sessions",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({sessionId:id})});
-      const j=await r.json();if(!r.ok) throw new Error(j.error || "Oturum iptal edilemedi.");
-      if(j.data.current){window.location.href="/login?reason=session-revoked";return;}
-      await load();setMessage("Seçilen oturum iptal edildi.");
-    }catch(e){setError(e instanceof Error?e.message:"Oturum iptal edilemedi.");}
-  }
-
-  return <main className="detail-shell">
-    <div className="detail-top"><a href="/">← Doküman siciline dön</a><span className="eyebrow">HESAP GÜVENLİĞİ</span></div>
-    <header className="detail-header"><h1>Hesap ve oturumlar</h1><p>Parolanızı değiştirin ve etkin oturumlarınızı yönetin.</p></header>
-    {error&&<div className="alert">{error}</div>}{message&&<div className="success-banner">{message}</div>}
-    <section className="panel detail-panel">
-      <div className="panel-head"><div><h3>Parola değiştir</h3><p>En az 12 karakter; bcrypt sınırı nedeniyle en fazla 72 UTF-8 baytı.</p></div></div>
-      <form className="account-password-form" onSubmit={changePassword}>
-        <label>Mevcut parola<input required type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label>
-        <label>Yeni parola<input required type="password" minLength={12} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>
-        <label>Yeni parola (tekrar)<input required type="password" minLength={12} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label>
-        <button className="primary" disabled={busy}>{busy?"Kaydediliyor…":"Parolayı değiştir"}</button>
-      </form>
-    </section>
-    <section className="panel">
-      <div className="panel-head"><div><h3>Etkin oturumlar</h3><p>Bu hesapla açık olan ve henüz süresi dolmamış oturumlar.</p></div></div>
-      <div className="table-wrap"><table><thead><tr><th>OLUŞTURULMA</th><th>SON GEÇERLİLİK</th><th>DURUM</th><th></th></tr></thead><tbody>
-        {sessions.map(s=><tr key={s.id}><td>{new Date(s.createdAt).toLocaleString("tr-TR")}</td><td>{new Date(s.expiresAt).toLocaleString("tr-TR")}</td><td>{s.current?"Bu oturum":"Diğer oturum"}</td><td><button className="row-action" onClick={()=>void revoke(s.id)}>Oturumu iptal et</button></td></tr>)}
-        {!sessions.length&&<tr><td colSpan={4}>Etkin oturum bulunamadı.</td></tr>}
-      </tbody></table></div>
-    </section>
-  </main>;
+import { useEffect,useState } from "react";
+type Session={id:string;createdAt:string;expiresAt:string;current:boolean};
+export default function AccountPage(){
+ const [sessions,setSessions]=useState<Session[]>([]),[enabled,setEnabled]=useState(false),[secret,setSecret]=useState(""),[uri,setUri]=useState(""),[code,setCode]=useState(""),[backup,setBackup]=useState<string[]>([]),[password,setPassword]=useState(""),[nextPassword,setNextPassword]=useState(""),[confirm,setConfirm]=useState(""),[disablePassword,setDisablePassword]=useState(""),[disableCode,setDisableCode]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
+ async function load(){const [a,b]=await Promise.all([fetch("/api/account/sessions"),fetch("/api/account/mfa")]);const x=await a.json(),y=await b.json();if(!a.ok||!b.ok)throw new Error(x.error||y.error||"Hesap bilgileri alınamadı.");setSessions(x.data);setEnabled(y.data.enabled);}
+ useEffect(()=>{void load().catch(e=>setError(e.message));},[]);
+ async function call(path:string,body?:unknown){const r=await fetch(path,{method:body===undefined?"POST":"POST",headers:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||"İşlem başarısız.");return j.data;}
+ async function start(){setError("");setBusy(true);try{const d=await call("/api/account/mfa/setup");setSecret(d.secret);setUri(d.otpauthUri);}catch(e){setError(e instanceof Error?e.message:"MFA kurulamadı.");}finally{setBusy(false);}}
+ async function confirmMfa(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");try{const d=await call("/api/account/mfa/confirm",{code});setEnabled(true);setBackup(d.backupCodes);setSecret("");setUri("");setCode("");setMessage("MFA etkinleştirildi. Kurtarma kodlarını güvenli biçimde saklayın.");}catch(e){setError(e instanceof Error?e.message:"MFA etkinleştirilemedi.");}finally{setBusy(false);}}
+ async function disable(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");try{await call("/api/account/mfa/disable",{password:disablePassword,code:disableCode});setDisablePassword("");setDisableCode("");setBackup([]);setMessage("MFA kapatıldı; diğer oturumlar iptal edildi.");await load();}catch(e){setError(e instanceof Error?e.message:"MFA kapatılamadı.");}finally{setBusy(false);}}
+ async function changePassword(e:React.FormEvent){e.preventDefault();setError("");if(nextPassword!==confirm){setError("Yeni parola tekrarı eşleşmiyor.");return;}setBusy(true);try{await call("/api/account/password",{currentPassword:password,newPassword:nextPassword});setPassword("");setNextPassword("");setConfirm("");setMessage("Parola değiştirildi. Diğer oturumlar kapatıldı.");await load();}catch(e){setError(e instanceof Error?e.message:"Parola değiştirilemedi.");}finally{setBusy(false);}}
+ async function revoke(id:string){setError("");try{const d=await call("/api/account/sessions",{sessionId:id});if(d.current){window.location.href="/login";return;}await load();setMessage("Oturum iptal edildi.");}catch(e){setError(e instanceof Error?e.message:"Oturum iptal edilemedi.");}}
+ return <main className="detail-shell"><div className="detail-top"><a href="/">← Doküman siciline dön</a><span className="eyebrow">HESAP GÜVENLİĞİ</span></div><header className="detail-header"><h1>Hesap ve oturumlar</h1><p>Parola, çok faktörlü doğrulama ve etkin oturum yönetimi.</p></header>
+ {error&&<div className="alert">{error}</div>}{message&&<div className="success-banner">{message}</div>}
+ <section className="panel detail-panel"><div className="panel-head"><div><h3>Çok faktörlü doğrulama (MFA)</h3><p>{enabled?"Authenticator doğrulaması etkin.":"Authenticator uygulamasıyla ek koruma."}</p></div><strong>{enabled?"Etkin":"Etkin değil"}</strong></div>
+ {!enabled&&!secret&&<div className="account-security-action"><p>Authenticator uygulamasına VAMOLA hesabını ekleyin. Kurulum anahtarı yalnızca bu aşamada gösterilir.</p><button className="primary" disabled={busy} onClick={()=>void start()}>MFA kurulumunu başlat</button></div>}
+ {!enabled&&!!secret&&<form className="account-security-action" onSubmit={confirmMfa}><p>Authenticator uygulamasında bu anahtarı manuel ekleyin. Altı haneli TOTP kodunu girerek doğrulayın.</p><label>Kurulum anahtarı<code className="mfa-secret">{secret}</code></label><label>Doğrulama kodu<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label><button className="primary" disabled={busy||code.length!==6}>MFA'yı etkinleştir</button><p className="login-copy">Authenticator URI: <code>{uri}</code></p></form>}
+ {enabled&&<form className="account-security-action" onSubmit={disable}><p>MFA'yı kapatmak için mevcut parolanızı ve authenticator kodunuzu girin. Diğer oturumlar iptal edilir.</p><label>Mevcut parola<input required type="password" value={disablePassword} onChange={e=>setDisablePassword(e.target.value)}/></label><label>Authenticator kodu<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={disableCode} onChange={e=>setDisableCode(e.target.value)}/></label><button className="danger-button" disabled={busy}>MFA'yı devre dışı bırak</button></form>}
+ {backup.length>0&&<div className="backup-code-panel"><h4>Kurtarma kodları</h4><p>Her kod yalnızca bir kez kullanılabilir. Güvenli biçimde saklayın; bu liste tekrar gösterilmez.</p><div className="backup-code-grid">{backup.map(x=><code key={x}>{x}</code>)}</div><button className="subtle" onClick={()=>navigator.clipboard.writeText(backup.join("\n"))}>Kodları kopyala</button><button className="subtle" onClick={()=>setBackup([])}>Kodları gizle</button></div>}
+ </section>
+ <section className="panel detail-panel"><div className="panel-head"><div><h3>Parola değiştir</h3><p>En az 12 karakter; en fazla 72 UTF-8 baytı.</p></div></div><form className="account-password-form" onSubmit={changePassword}><label>Mevcut parola<input required type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label><label>Yeni parola<input required type="password" minLength={12} value={nextPassword} onChange={e=>setNextPassword(e.target.value)}/></label><label>Yeni parola (tekrar)<input required type="password" minLength={12} value={confirm} onChange={e=>setConfirm(e.target.value)}/></label><button className="primary" disabled={busy}>Parolayı değiştir</button></form></section>
+ <section className="panel"><div className="panel-head"><div><h3>Etkin oturumlar</h3><p>Henüz süresi dolmamış oturumlar.</p></div></div><div className="table-wrap"><table><thead><tr><th>OLUŞTURULMA</th><th>SON GEÇERLİLİK</th><th>DURUM</th><th></th></tr></thead><tbody>{sessions.map(s=><tr key={s.id}><td>{new Date(s.createdAt).toLocaleString("tr-TR")}</td><td>{new Date(s.expiresAt).toLocaleString("tr-TR")}</td><td>{s.current?"Bu oturum":"Diğer oturum"}</td><td><button className="row-action" onClick={()=>void revoke(s.id)}>Oturumu iptal et</button></td></tr>)}{!sessions.length&&<tr><td colSpan={4}>Etkin oturum bulunamadı.</td></tr>}</tbody></table></div></section></main>;
 }
