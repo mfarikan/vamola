@@ -23,11 +23,9 @@
 |---|---|
 | ADMIN | Tüm sistem kayıtları, kullanıcılar, roller, birimler ve denetim kayıtları |
 | GOVERNANCE_ADMIN | Kurumsal/genel doküman erişimi, envanter aktarımı, birim yönetimi ve genel denetim görünümü |
-| UNIT_MANAGER | Tek başına global yetki vermez; birim üyeliğiyle birim kapsamı içinde yönetim |
-| EDITOR | Tek başına global yetki vermez; birim üyeliğiyle doküman düzenleme |
-| REVIEWER | Tek başına global yetki vermez; birim üyeliğiyle inceleme/onay |
-| VIEWER | Tek başına global yetki vermez; birim üyeliğiyle salt okunur erişim |
-| USER | Birim üyeliğiyle tanımlanan erişim |
+| USER | Varsayılan hesap rolü; erişim birim üyelikleriyle belirlenir |
+
+Birim sorumlulukları (UNIT_MANAGER, DOCUMENT_OWNER, EDITOR, REVIEWER, VIEWER) sistem rolü değildir; yalnızca ilgili organizasyon birimine ait, geçerlilik tarihleri bulunan üyeliklerde atanır.
 
 ## 3. Birim rolleri
 
