@@ -26,6 +26,7 @@ export async function POST(request: NextRequest) {
     if (memberships.some((m: any) => !m || typeof m.unitId !== "string" || !unitRoles.includes(m.role)) || new Set(memberships.map((m: any) => m.unitId)).size !== memberships.length) {
       return NextResponse.json({ error: "Birim üyeliği veya rolü geçersiz." }, { status: 400 });
     }
+    await prisma.userInvitation.deleteMany({ where: { email, OR: [{ expiresAt: { lt: new Date() } }, { acceptedAt: { not: null }, createdAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }] } });
     const [existing, units, recent] = await Promise.all([
       prisma.userAccount.findUnique({ where: { email }, select: { id: true } }),
       prisma.orgUnit.findMany({ where: { id: { in: memberships.map((m: any) => m.unitId) }, isActive: true }, select: { id: true } }),
