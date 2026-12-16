@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { isValidSystemAccountRole, isValidUnitMembershipRole } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 
@@ -14,16 +15,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const body = await request.json();
     const data: Record<string, unknown> = {};
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
-    const roles = ["USER", "ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
     if (body.systemRole !== undefined) {
-      if (typeof body.systemRole !== "string" || !roles.includes(body.systemRole)) return NextResponse.json({ error: "Sistem rolü geçersiz." }, { status: 400 });
+      if (!isValidSystemAccountRole(body.systemRole)) return NextResponse.json({ error: "Sistem rolü geçersiz." }, { status: 400 });
       data.systemRole = body.systemRole;
     }
     const memberships = body.memberships;
     if (memberships !== undefined && !Array.isArray(memberships)) return NextResponse.json({ error: "Birim üyelikleri liste olmalıdır." }, { status: 400 });
     if (Array.isArray(memberships)) {
-      const validRoles = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR", "REVIEWER", "VIEWER"];
-      if (memberships.length > 50 || memberships.some((m: any) => !m || typeof m.unitId !== "string" || !validRoles.includes(m.role)) || new Set(memberships.map((m: any) => m.unitId)).size !== memberships.length) {
+      if (memberships.length > 50 || memberships.some((m: any) => !m || typeof m.unitId !== "string" || !isValidUnitMembershipRole(m.role)) || new Set(memberships.map((m: any) => m.unitId)).size !== memberships.length) {
         return NextResponse.json({ error: "Birim üyeliği veya birim rolü geçersiz." }, { status: 400 });
       }
       const units = await prisma.orgUnit.findMany({ where: { id: { in: memberships.map((m: any) => m.unitId) }, isActive: true }, select: { id: true } });
