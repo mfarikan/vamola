@@ -51,7 +51,10 @@ export async function POST(request: NextRequest) {
 
     if (user.mfaEnabled) {
       if (totpCode && backupCode) return NextResponse.json({ error: "Tek seferde yalnızca bir doğrulama kodu kullanın." }, { status: 400 });
-      if (!totpCode && !backupCode) return NextResponse.json({ data: { mfaRequired: true } });
+      if (!totpCode && !backupCode) {
+        await prisma.loginAttempt.update({ where: { id: attempt.id }, data: { succeeded: true } });
+        return NextResponse.json({ data: { mfaRequired: true } });
+      }
       let verified = false;
       if (totpCode && user.mfaSecretEncrypted) {
         const step = matchingTotpStep(decryptMfaSecret(user.mfaSecretEncrypted), totpCode);
