@@ -69,7 +69,7 @@ export function createDocumentAccessHandlers({ requireSession, prisma }: Depende
       if (!grantId) return NextResponse.json({ error: "Erişim yetkisi kimliği zorunludur." }, { status: 400 });
       const grant = await prisma.documentAccessGrant.findFirst({ where: { id: grantId, documentId: id } });
       if (!grant) return NextResponse.json({ error: "Erişim yetkisi bulunamadı." }, { status: 404 });
-      await prisma.$transaction(async tx => {
+      await prisma.$transaction(async (tx: any) => {
         await tx.documentAccessGrant.delete({ where: { id: grantId } });
         await tx.auditEvent.create({ data: { entityType: "Document", entityId: id, actorId: auth.user!.id, action: "ACCESS_REVOKED", details: { grantId, userId: grant.userId, unitId: grant.unitId } } });
       });
