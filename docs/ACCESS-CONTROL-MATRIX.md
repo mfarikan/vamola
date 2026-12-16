@@ -57,7 +57,11 @@ Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız ol
 - Birim organizasyon yapısı ve genel denetim görünümü ADMIN veya GOVERNANCE_ADMIN rolüne açıktır.
 - Hassas işlemlerde denetim kaydına oturum açmış aktörün kullanıcı kimliği yazılır.
 
-## 5. Açık güvenlik işleri
+## 5. Gizlilik sınıfları için açık karar
+
+Doküman kaydında `PUBLIC`, `INTERNAL`, `CONFIDENTIAL` ve `RESTRICTED` sınıfları tutulur. Ancak bu sınıfları sistem rollerine ve birim rollerine bağlayan onaylanmış bir erişim/clearance matrisi henüz tanımlanmamıştır. Mevcut uygulamadaki birim erişim kontrolü, gizlilik sınıfı bazlı yetkilendirmenin yerine geçmez. Bu nedenle `CONFIDENTIAL` ve `RESTRICTED` kayıtlar için üretim kullanımından önce erişim matrisi karara bağlanmalı ve API düzeyinde zorunlu kılınmalıdır. Bu belirsizlikte hiçbir rolün bu sınıflara erişim hakkı olduğu varsayılmamalıdır.
+
+## 6. Açık güvenlik işleri
 
 Bu katman ilk uygulamadır; üretim güvenlik onayı değildir. Üretim öncesinde en az aşağıdakiler tamamlanmalıdır:
 
