@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/auth";
+import { requireSession, hasSystemRole, canReadDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -9,8 +9,9 @@ export async function GET(request: Request) {
   if (auth.response) return auth.response;
   try {
     const includeInactive = new URL(request.url).searchParams.get("includeInactive") === "true";
+    const scoped = auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN" ? {} : { id: { in: auth.user!.memberships.map(m => m.unitId) } };
     const units = await prisma.orgUnit.findMany({
-      where: includeInactive ? {} : { isActive: true },
+      where: { ...scoped, ...(includeInactive && hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"]) ? {} : { isActive: true }) },
       orderBy: [{ parentId: "asc" }, { name: "asc" }]
     });
     return NextResponse.json({ data: units });
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
+  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const body = await request.json();
     const code = typeof body.code === "string" ? body.code.trim() : "";
