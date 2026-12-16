@@ -46,6 +46,9 @@ test("CONFIDENTIAL and RESTRICTED require explicit user or unit grants, includin
     assert.equal(canReadDocument(admin, "unit-a", level, [{userId:admin.id,unitId:null}]), true);
     assert.equal(canReadDocument(governance, "unit-a", level, [{userId:governance.id,unitId:null}]), true);
     assert.equal(canReadDocument(ordinary, "unit-a", level, [{userId:null,unitId:"unit-a"}]), true);
+    const crossUnitUser = user("USER", [{unitId:"unit-b",role:"VIEWER"}]);
+    assert.equal(canReadDocument(crossUnitUser, "unit-a", level, [{userId:null,unitId:"unit-a"}]), false);
+    assert.equal(canReadDocument(crossUnitUser, "unit-a", level, [{userId:crossUnitUser.id,unitId:null}]), true);
   }
 });
 
