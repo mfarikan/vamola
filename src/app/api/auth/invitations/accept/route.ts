@@ -26,6 +26,8 @@ export async function POST(request: NextRequest) {
       });
       if (consumed.count !== 1) throw new Error("INVITATION_INVALID");
       const memberships = Array.isArray(invitation.memberships) ? invitation.memberships as Array<{ unitId: string; role: string }> : [];
+      const activeUnits = await tx.orgUnit.findMany({ where: { id: { in: memberships.map(m => m.unitId) }, isActive: true }, select: { id: true } });
+      if (activeUnits.length !== memberships.length) throw new Error("INVITATION_UNIT_INACTIVE");
       const created = await tx.userAccount.create({
         data: {
           email: invitation.email,
@@ -41,6 +43,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ data: { created: true, email: user.email } }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "INVITATION_UNIT_INACTIVE") return NextResponse.json({ error: "Davet edilen birimlerden biri artık etkin değil. Yöneticiyle iletişime geçin." }, { status: 409 });
     if (error instanceof Error && error.message === "INVITATION_INVALID") return NextResponse.json({ error: "Davet bağlantısı geçersiz, süresi dolmuş veya kullanılmış." }, { status: 400 });
     return NextResponse.json({ error: "Hesap oluşturulamadı. E-posta adresi zaten kullanılıyor olabilir." }, { status: 409 });
   }
