@@ -11,7 +11,7 @@ export async function GET() {
   if (actor.systemRole !== "ADMIN") return NextResponse.json({ error: "Bu işlem için sistem yöneticisi yetkisi gerekir." }, { status: 403 });
   const users = await prisma.userAccount.findMany({
     select: { id: true, email: true, displayName: true, systemRole: true, isActive: true, mfaEnabled: true, createdAt: true,
-      memberships: { where: { validTo: null }, select: { id: true, unitId: true, role: true, unit: { select: { code: true, name: true } } } } },
+      memberships: { where: { validTo: null }, select: { id: true, unitId: true, role: true, unit: { select: { code: true, name: true, isActive: true } } } } },
     orderBy: { displayName: "asc" }
   });
   return NextResponse.json({ data: users });
