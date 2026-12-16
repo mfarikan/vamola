@@ -211,6 +211,7 @@ export default function Home() {
         <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>
         <a className="nav-item" href="/users"><span>♙</span> Kullanıcılar</a>
         <a className="nav-item" href="/account"><span>⚿</span> Hesap güvenliği</a>
+        <a className="nav-item" href="/access-control"><span>◈</span> Gizlilik erişimleri</a>
         <a className="nav-item" href="#units"><span>⌂</span> Organizasyon</a>
         <div className="sidebar-bottom"><div className="system-dot" /> Sistem çekirdeği <span>v0.1</span></div>
       </aside>
