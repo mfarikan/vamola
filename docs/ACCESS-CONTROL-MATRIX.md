@@ -52,9 +52,9 @@ Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız ol
 
 Bu katman ilk uygulamadır; üretim güvenlik onayı değildir. Üretim öncesinde en az aşağıdakiler tamamlanmalıdır:
 
-1. Kalıcı ve dağıtık hız sınırlama, başarısız giriş izleme ve hesap kilitleme.
+1. Giriş denemesi sayacı uygulandı; dağıtık ve proxy güven sınırlarıyla doğrulanmış hız sınırlama, hesap kilitleme politikası ve operasyonel izleme ayrıca test edilmelidir.
 2. MFA veya kurumsal kimlik sağlayıcı entegrasyonu.
-3. Kullanıcı parolası sıfırlama, davet ve hesap kurtarma akışları.
+3. E-posta üzerinden parola sıfırlama ve yönetici daveti uygulandı; hesap kurtarma, e-posta sağlayıcı teslim edilebilirliği ve abuse korumaları ayrıca test edilmelidir.
 4. Her API uç noktası için otomatik rol/birim negatif testleri ve yatay yetki yükseltme testleri.
 5. Oturum yenileme, tüm oturumları iptal etme ve cihaz/oturum görünürlüğü.
 6. CSRF, güvenlik başlıkları, bağımlılık ve penetrasyon testleri.
