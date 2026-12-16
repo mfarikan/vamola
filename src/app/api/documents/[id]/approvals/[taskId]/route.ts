@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireSession } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; taskId: string }> }) {
+  const auth = await requireSession();
+  if (auth.response) return auth.response;
   try {
     const { id, taskId } = await params;
     const body = await request.json();
