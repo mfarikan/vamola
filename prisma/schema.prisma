@@ -45,7 +45,6 @@ model OrgUnit {
   memberships UserUnitMembership[]
   documentGrants DocumentAccessGrant[]
   approvalTasks ApprovalTask[]
-  documentGrants DocumentAccessGrant[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -149,6 +148,7 @@ model UserAccount {
   systemRole  String               @default("USER")
   isActive    Boolean              @default(true)
   memberships UserUnitMembership[]
+  documentGrants DocumentAccessGrant[]
   approvals   ApprovalTask[]
   sessions    AuthSession[]
   passwordResetTokens PasswordResetToken[]
