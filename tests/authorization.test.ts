@@ -5,6 +5,7 @@ import {
   canEditDocument,
   canReviewDocument,
   canDecideApprovalTask,
+  canRemoveDocumentOwner,
   hasSystemRole,
   hasUnitRole,
   isSystemAdministrator
@@ -86,4 +87,11 @@ test("unit role checks are scoped to the requested unit", () => {
   assert.equal(hasUnitRole(user("USER", [{unitId:"unit-a",role:"EDITOR"}]), "unit-a", ["EDITOR"]), true);
   assert.equal(hasUnitRole(user("USER", [{unitId:"unit-a",role:"EDITOR"}]), "unit-b", ["EDITOR"]), false);
   assert.equal(hasUnitRole(user("ADMIN"), "unit-b", ["EDITOR"]), true);
+});
+
+test("only global governance roles can remove a document owner assignment", () => {
+  assert.equal(canRemoveDocumentOwner(user("ADMIN")), true);
+  assert.equal(canRemoveDocumentOwner(user("GOVERNANCE_ADMIN")), true);
+  assert.equal(canRemoveDocumentOwner(user("UNIT_MANAGER", [{unitId:"unit-a",role:"UNIT_MANAGER"}])), false);
+  assert.equal(canRemoveDocumentOwner(user("USER", [{unitId:"unit-a",role:"EDITOR"}])), false);
 });
