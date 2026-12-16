@@ -27,8 +27,6 @@ export async function POST(request: NextRequest) {
     const identifier = digest(email);
     const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
     const ipHash = digest(forwarded);
-    const user = await prisma.userAccount.findUnique({ where: { email } });
-    const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
     const since = new Date(Date.now() - WINDOW_MS);
     const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
@@ -47,6 +45,8 @@ export async function POST(request: NextRequest) {
     }, { isolationLevel: "Serializable" });
 
     if (attempt.blocked) return NextResponse.json({ error: "Çok fazla başarısız giriş denemesi. 15 dakika sonra yeniden deneyin." }, { status: 429, headers: { "Retry-After": "900" } });
+    const user = await prisma.userAccount.findUnique({ where: { email } });
+    const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
     if (!user || !valid || !user.isActive) return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
 
     if (user.mfaEnabled) {
