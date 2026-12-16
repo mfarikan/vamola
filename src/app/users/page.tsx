@@ -93,7 +93,7 @@ export default function UsersPage() {
         <label>Sistem rolü<select value={editRole} onChange={e=>setEditRole(e.target.value)}>{roles.map(r=><option key={r}>{r}</option>)}</select></label>
         <div className="membership-edit-list"><b>Birim üyelikleri</b>
           {editMemberships.map((m,i)=><div className="membership-edit-row" key={i}>
-            <select aria-label="Organizasyon birimi" value={m.unitId} onChange={e=>setEditMemberships(old=>old.map((x,j)=>j===i?{...x,unitId:e.target.value}:x))}><option value="">Birim seçin</option>{units.map(u=><option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}</select>
+            <select aria-label="Organizasyon birimi" value={m.unitId} onChange={e=>setEditMemberships(old=>old.map((x,j)=>j===i?{...x,unitId:e.target.value}:x))}><option value="">Birim seçin</option>{units.map(u=><option key={u.id} value={u.id} disabled={!u.isActive}>{u.code} · {u.name}{u.isActive?"":" (pasif)"}</option>)}</select>
             <select aria-label="Birim rolü" value={m.role} onChange={e=>setEditMemberships(old=>old.map((x,j)=>j===i?{...x,role:e.target.value}:x))}>{unitRoles.map(r=><option key={r}>{r}</option>)}</select>
             <button type="button" className="row-action" onClick={()=>setEditMemberships(old=>old.filter((_,j)=>j!==i))}>Kaldır</button>
           </div>)}
