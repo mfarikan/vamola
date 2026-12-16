@@ -17,6 +17,7 @@ export default function Home() {
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [allUnits, setAllUnits] = useState<Unit[]>([]);
+  const [canManageUnits, setCanManageUnits] = useState(false);
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
   const [unitEditForm, setUnitEditForm] = useState({code:"",name:"",parentId:""});
   const [unitHistory, setUnitHistory] = useState<Array<{id:string;action:string;oldName:string|null;newName:string|null;oldCode:string|null;newCode:string|null;note:string|null;changedAt:string}>>([]);
@@ -39,16 +40,18 @@ export default function Home() {
     setLoading(true);
     setError("");
     try {
-      const [docsRes, unitsRes, allUnitsRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units"), fetch("/api/units?includeInactive=true")]);
+      const [docsRes, unitsRes, allUnitsRes, sessionRes] = await Promise.all([fetch("/api/documents"), fetch("/api/units"), fetch("/api/units?includeInactive=true"), fetch("/api/auth/session")]);
       const docs = await docsRes.json();
       const org = await unitsRes.json();
       const allOrg = await allUnitsRes.json();
+      const session = await sessionRes.json();
       if (!docsRes.ok) throw new Error(docs.error || "Dokümanlar yüklenemedi.");
       if (!unitsRes.ok) throw new Error(org.error || "Birimler yüklenemedi.");
       if (!allUnitsRes.ok) throw new Error(allOrg.error || "Organizasyon kayıtları yüklenemedi.");
       setDocuments(docs.data);
       setUnits(org.data);
       setAllUnits(allOrg.data);
+      setCanManageUnits(sessionRes.ok && session.data?.systemRole === "GOVERNANCE_ADMIN");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sunucuya ulaşılamadı.");
     } finally { setLoading(false); }
@@ -237,8 +240,8 @@ export default function Home() {
         </section>
 
         <section className="panel units-panel" id="units">
-          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span><button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button></div></div>
-          {allUnits.length ? <div className="org-unit-table">{allUnits.map(u => <div className={"org-unit-row "+(!u.isActive?"inactive-unit":"")} key={u.id}><div className="org-unit-name"><b>{u.code}</b><span>{u.name}</span><small>{u.parentId ? "Üst birim: "+(allUnits.find(p=>p.id===u.parentId)?.name || "Birim") : "Üst birim yok"}</small></div><span className={"unit-state "+(u.isActive?"active":"inactive")}>{u.isActive?"Aktif":"Pasif"}</span><div className="org-unit-actions"><button className="row-action" onClick={()=>{setEditingUnit(u);setUnitEditForm({code:u.code,name:u.name,parentId:u.parentId || ""});setUnitHistory([]);void loadUnitHistory(u.id);}}>Düzenle</button>{u.isActive ? <button className="row-action reject-action" onClick={()=>void deactivateUnit(u)}>Pasifleştir</button> : <button className="row-action" onClick={()=>void updateUnit(u.id,{isActive:true})}>Yeniden etkinleştir</button>}</div></div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
+          <div className="panel-head"><div><h3>Organizasyon birimleri</h3><p>Doküman sorumluluğu birim esaslıdır</p></div><div className="unit-actions"><span className="unit-total">{units.length} aktif birim</span>{canManageUnits && <button className="subtle" onClick={() => setShowUnitForm(true)}>＋ Birim ekle</button>}</div></div>
+          {allUnits.length ? <div className="org-unit-table">{allUnits.map(u => <div className={"org-unit-row "+(!u.isActive?"inactive-unit":"")} key={u.id}><div className="org-unit-name"><b>{u.code}</b><span>{u.name}</span><small>{u.parentId ? "Üst birim: "+(allUnits.find(p=>p.id===u.parentId)?.name || "Birim") : "Üst birim yok"}</small></div><span className={"unit-state "+(u.isActive?"active":"inactive")}>{u.isActive?"Aktif":"Pasif"}</span>{canManageUnits && <div className="org-unit-actions"><button className="row-action" onClick={()=>{setEditingUnit(u);setUnitEditForm({code:u.code,name:u.name,parentId:u.parentId || ""});setUnitHistory([]);void loadUnitHistory(u.id);}}>Düzenle</button>{u.isActive ? <button className="row-action reject-action" onClick={()=>void deactivateUnit(u)}>Pasifleştir</button> : <button className="row-action" onClick={()=>void updateUnit(u.id,{isActive:true})}>Yeniden etkinleştir</button>}</div>}</div>)}</div> : <p className="muted-note">Birim yapısı henüz veritabanına aktarılmadı.</p>}
         </section>
         <footer>VAMOLA · Doküman ve Kayıt Yönetim Sistemi <span>İlk geliştirme sürümü</span></footer>
       </section>
