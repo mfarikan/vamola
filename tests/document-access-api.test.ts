@@ -67,7 +67,7 @@ test("GOVERNANCE_ADMIN can grant, inspect and revoke access with audit events", 
 
 test("unit grant permits active owner-unit members but blocks cross-unit users and ADMIN without explicit grant", async () => {
   const { db } = harness();
-  const doc = await db.document.findUnique({});
+  const doc = await db.document.findUnique();
   const allowed = await readDocumentResponse("doc-1", unitA, db as never);
   assert.equal(allowed.status, 200);
   const allowedBody = await allowed.json() as { data: Record<string, unknown> };
