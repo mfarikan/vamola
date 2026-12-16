@@ -6,7 +6,7 @@ on:
     branches: [main]
 concurrency:
   group: vamola-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   validate:
     runs-on: ubuntu-latest
