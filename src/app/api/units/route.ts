@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       await tx.orgUnitHistory.create({
         data: { unitId: created.id, action: "CREATED", newName: name, newCode: code, newParentId: parentId, note: "Birim oluşturuldu." }
       });
-      await tx.auditEvent.create({ data: { entityType: "OrgUnit", entityId: created.id, action: "CREATED", details: { code, name, parentId } } });
+      await tx.auditEvent.create({ data: { entityType: "OrgUnit", entityId: created.id, actorId: auth.user!.id, action: "CREATED", details: { code, name, parentId } } });
       return created;
     });
     return NextResponse.json({ data: unit }, { status: 201 });
