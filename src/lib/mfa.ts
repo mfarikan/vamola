@@ -77,7 +77,7 @@ export function verifyTotp(secret: string, code: string, now = Date.now()) {
 }
 
 export function hashBackupCode(code: string) {
-  return createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
+  return createHash("sha256").update(code.trim().toUpperCase().replace(/[-\s]/g, "")).digest("hex");
 }
 
 export function generateBackupCodes(count = 10) {
