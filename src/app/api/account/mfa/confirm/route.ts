@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { decryptMfaSecret, generateBackupCodes, hashBackupCode, verifyTotp } from "@/lib/mfa";
