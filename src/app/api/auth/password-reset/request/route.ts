@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
     if (!user || !user.isActive) return NextResponse.json({ data: { accepted: true } });
 
     const since = new Date(Date.now() - 60 * 60 * 1000);
+    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id, OR: [{ expiresAt: { lt: new Date() } }, { usedAt: { not: null }, createdAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }] } });
     const recent = await prisma.passwordResetToken.count({ where: { userId: user.id, createdAt: { gt: since } } });
     if (recent >= 3) return NextResponse.json({ data: { accepted: true } });
 
