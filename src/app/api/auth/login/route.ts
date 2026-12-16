@@ -52,7 +52,8 @@ export async function POST(request: NextRequest) {
     if (user.mfaEnabled) {
       if (totpCode && backupCode) return NextResponse.json({ error: "Tek seferde yalnızca bir doğrulama kodu kullanın." }, { status: 400 });
       if (!totpCode && !backupCode) {
-        await prisma.loginAttempt.update({ where: { id: attempt.id }, data: { succeeded: true } });
+        // Keep this attempt unsuccessful until the second factor is verified.
+        // Otherwise repeated password-only challenges would bypass the MFA rate limit.
         return NextResponse.json({ data: { mfaRequired: true } });
       }
       let verified = false;
