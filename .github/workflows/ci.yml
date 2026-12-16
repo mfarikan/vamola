@@ -55,6 +55,7 @@ jobs:
       - name: Start application for HTTP integration tests
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
+          MFA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
         run: |
           npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/vamola-next.log 2>&1 &
           echo $! > /tmp/vamola-next.pid
@@ -71,3 +72,5 @@ jobs:
         env:
           API_BASE_URL: http://127.0.0.1:3000
           DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
+          MFA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
