@@ -20,6 +20,10 @@ VAMOLA'nın kendi ürettiği kurumsal, yönetsel, operasyonel, ürün, teknik, a
 
 Uygulama varsayılan olarak http://localhost:3000 adresinde açılır.
 
+## Testler
+
+Kimlik doğrulama yardımcılarının birim testleri `npm test` komutuyla çalıştırılır. CI iş akışı Prisma istemci üretimi, TypeScript kontrolü, birim testleri ve üretim derlemesini yürütür.
+
 ## Ürün isimlendirme sicili
 
 Güncel ürün adları SPEDIXIVA, ADEXIVA, ACADIXIVA ve COACHIXIVA olarak esas alınır. Alt ürün/modül adları ve eski ad eşleştirmeleri [Ürün ve Alan Adı İsimlendirme Sicili](docs/PRODUCT-NAMING-REGISTER.md) içinde tutulur. Eski doküman ve envanter kayıtlarındaki adlar tarihsel alias olarak korunur; kayıt kimlikleri ve denetim geçmişi değiştirilmez.
