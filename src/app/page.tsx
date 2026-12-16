@@ -18,6 +18,7 @@ export default function Home() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [allUnits, setAllUnits] = useState<Unit[]>([]);
   const [canManageUnits, setCanManageUnits] = useState(false);
+  const [currentSystemRole, setCurrentSystemRole] = useState("USER");
   const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
   const [unitEditForm, setUnitEditForm] = useState({code:"",name:"",parentId:""});
   const [unitHistory, setUnitHistory] = useState<Array<{id:string;action:string;oldName:string|null;newName:string|null;oldCode:string|null;newCode:string|null;note:string|null;changedAt:string}>>([]);
@@ -51,6 +52,7 @@ export default function Home() {
       setDocuments(docs.data);
       setUnits(org.data);
       setAllUnits(allOrg.data);
+      setCurrentSystemRole(sessionRes.ok && typeof session.data?.systemRole === "string" ? session.data.systemRole : "USER");
       setCanManageUnits(sessionRes.ok && session.data?.systemRole === "GOVERNANCE_ADMIN");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sunucuya ulaşılamadı.");
@@ -220,7 +222,7 @@ export default function Home() {
       </aside>
 
       <section className="main">
-        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span><button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button><button className="subtle" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}}>Oturumu kapat</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
+        <header className="topbar"><div><span className="eyebrow">VAMOLA / DOKÜMAN VE KAYIT YÖNETİMİ</span><h1>Genel Bakış</h1></div><div className="top-actions"><span className="environment">GELİŞTİRME ORTAMI</span>{currentSystemRole === "GOVERNANCE_ADMIN" && <button className="subtle" onClick={()=>{setShowImport(true);setImportPreview(null);setImportRecords([]);setApplyExactUnitMatches(false);}}>Envanter aktar</button>}<button className="subtle" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}}>Oturumu kapat</button><button className="primary" onClick={() => setShowForm(true)}>＋ Yeni doküman</button></div></header>
         {error && <div className="alert">{error}</div>}
         <div className="intro"><div><h2>Kurumsal bilgi, tek merkezde.</h2><p>Dokümanların kaydı, sınıflandırılması ve yaşam döngüsü için merkezi çalışma alanı.</p></div><span className="intro-symbol">V.</span></div>
 
