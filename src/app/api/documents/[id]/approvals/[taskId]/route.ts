@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, canDecideApprovalTask } from "@/lib/auth";
+import { requireSession, canDecideApprovalTask, canReadDocument } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -20,8 +20,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const task = await tx.approvalTask.findFirst({ where: { id: taskId, documentId: id } });
       if (!task) throw new Error("APPROVAL_TASK_NOT_FOUND");
       if (task.state !== "PENDING") throw new Error("APPROVAL_ALREADY_DECIDED");
-      const document = await tx.document.findUnique({ where: { id }, select: { ownerUnitId: true } });
+      const document = await tx.document.findUnique({ where: { id }, select: { ownerUnitId: true, confidentiality: true, accessGrants: { select: { userId: true, unitId: true } } } });
       if (!document) throw new Error("APPROVAL_FORBIDDEN");
+      if (!canReadDocument(auth.user!, document.ownerUnitId, document.confidentiality, document.accessGrants)) throw new Error("APPROVAL_FORBIDDEN");
       if (!canDecideApprovalTask(auth.user!, task)) throw new Error("APPROVAL_FORBIDDEN");
 
       if (state === "APPROVED") {
