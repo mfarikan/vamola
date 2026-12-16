@@ -9,9 +9,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (auth.response) return auth.response;
   try {
     const { id } = await params;
-    const documentAccess = await prisma.document.findUnique({ where: { id }, select: { ownerUnitId: true } });
+    const documentAccess = await prisma.document.findUnique({ where: { id }, select: { ownerUnitId: true, confidentiality: true, accessGrants: { select: { userId: true, unitId: true } } } });
     if (!documentAccess) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
-    if (!canReadDocument(auth.user!, documentAccess.ownerUnitId)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
+    if (!canReadDocument(auth.user!, documentAccess.ownerUnitId, documentAccess.confidentiality, documentAccess.accessGrants)) return NextResponse.json({ error: "Bu kaydı görüntüleme yetkiniz yok." }, { status: 403 });
     const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
     const tasks = await prisma.approvalTask.findMany({
@@ -39,7 +39,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Her onay görevi için sorumlu organizasyon birimi belirtilmelidir." }, { status: 400 });
     }
 
-    const document = await prisma.document.findUnique({ where: { id }, select: { id: true, ownerUnitId: true } });
+    const document = await prisma.document.findUnique({ where: { id }, select: { id: true, ownerUnitId: true, confidentiality: true, accessGrants: { select: { userId: true, unitId: true } } } });
+    if (document && !canReadDocument(auth.user!, document.ownerUnitId, document.confidentiality, document.accessGrants)) return NextResponse.json({ error: "Bu kayda erişim yetkiniz yok." }, { status: 403 });
     if (document && !canReviewDocument(auth.user!, document.ownerUnitId)) return NextResponse.json({ error: "Onay görevi oluşturma yetkiniz yok." }, { status: 403 });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
 
