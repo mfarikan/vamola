@@ -11,6 +11,10 @@
 - Oturum 8 saat geçerlidir; çıkışta sunucu tarafında iptal edilir.
 - Tarayıcı çerezi HttpOnly, SameSite=Strict ve üretimde Secure olarak ayarlanır.
 - Pasif kullanıcıya ait oturumlar geçersiz kabul edilir.
+- İsteğe bağlı TOTP MFA uygulanır; TOTP sırları AES-256-GCM ile şifrelenir. Kabul edilmiş zaman adımı saklanarak TOTP tekrar kullanımı önlenir.
+- MFA kurtarma kodları tek kullanımlıktır ve veritabanında yalnızca SHA-256 özeti saklanır.
+- Parola kurtarma bağlantısı 30 dakika, yönetici daveti 48 saat geçerlidir; tokenlar tek kullanımlıdır.
+- Başarısız giriş denemeleri e-posta özeti ve istemci IP özetiyle 15 dakikalık pencerede sınırlandırılır.
 - İlk yönetici yalnızca kullanıcı tablosu boşken ve en az 32 karakterlik BOOTSTRAP_SECRET doğrulandığında kurulabilir. Kurulumdan sonra bu değişken kaldırılmalıdır.
 
 ## 2. Sistem rolleri
@@ -53,11 +57,11 @@ Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız ol
 Bu katman ilk uygulamadır; üretim güvenlik onayı değildir. Üretim öncesinde en az aşağıdakiler tamamlanmalıdır:
 
 1. Giriş denemesi sayacı uygulandı; dağıtık ve proxy güven sınırlarıyla doğrulanmış hız sınırlama, hesap kilitleme politikası ve operasyonel izleme ayrıca test edilmelidir.
-2. MFA veya kurumsal kimlik sağlayıcı entegrasyonu.
+2. Kurumsal kimlik sağlayıcı entegrasyonu ve MFA’nın zorunlu tutulacağı hesap/politika kapsamının belirlenmesi.
 3. E-posta üzerinden parola sıfırlama ve yönetici daveti uygulandı; hesap kurtarma, e-posta sağlayıcı teslim edilebilirliği ve abuse korumaları ayrıca test edilmelidir.
 4. Her API uç noktası için otomatik rol/birim negatif testleri ve yatay yetki yükseltme testleri.
-5. Oturum yenileme, tüm oturumları iptal etme ve cihaz/oturum görünürlüğü.
+5. Oturum yenileme, yönetici tarafından tüm oturumları iptal etme ve cihaz/oturum görünürlüğü.
 6. CSRF, güvenlik başlıkları, bağımlılık ve penetrasyon testleri.
 7. Üretim migration, yedekleme, geri yükleme ve olay müdahale prosedürleri.
 
-Bu uygulama mevcut durumda MFA, kalıcı hız sınırlama veya bağımsız güvenlik denetimi sunmaz. Bu nedenle internete açık üretim sistemi olarak kullanılmamalıdır.
+Bu uygulama TOTP MFA ve veritabanı tabanlı giriş denemesi sayacı sunar; dağıtık hız sınırlama, kurumsal kimlik sağlayıcı, kapsamlı otomatik güvenlik testleri ve bağımsız güvenlik denetimi henüz tamamlanmamıştır. Bu nedenle internete açık üretim sistemi olarak kullanılmamalıdır.
