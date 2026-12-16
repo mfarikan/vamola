@@ -31,6 +31,7 @@ export default function LoginPage() {
     {error && <div className="alert">{error}</div>}
     <label>E-posta<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></label>
     <label>Parola<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
+    <p className="login-copy"><a href="/forgot-password">Parolamı unuttum</a></p>
     <button className="primary" type="submit" disabled={busy}>{busy ? "Kontrol ediliyor…" : "Oturum aç"}</button>
   </form></main>;
 }
