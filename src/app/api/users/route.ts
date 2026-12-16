@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { isValidSystemAccountRole, isValidUnitMembershipRole } from "@/lib/authorization";
+import { isValidSystemAccountRole, isValidUnitMembershipAssignments } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 
@@ -32,11 +32,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Kullanıcı bilgileri, sistem rolü veya parola politikası geçersiz." }, { status: 400 });
     }
     const memberships = Array.isArray(body.memberships) ? body.memberships : [];
-    if (memberships.length > 50) return NextResponse.json({ error: "En fazla 50 birim üyeliği tanımlanabilir." }, { status: 400 });
-    const unitIds = memberships.map((m: any) => m?.unitId);
-    if (memberships.some((m: any) => !m || typeof m.unitId !== "string" || !isValidUnitMembershipRole(m.role)) || new Set(unitIds).size !== unitIds.length) {
+    if (!isValidUnitMembershipAssignments(memberships)) {
       return NextResponse.json({ error: "Birim üyeliği veya birim rolü geçersiz." }, { status: 400 });
     }
+    const unitIds = memberships.map(m => m.unitId);
     const units = await prisma.orgUnit.findMany({ where: { id: { in: unitIds }, isActive: true }, select: { id: true } });
     if (units.length !== unitIds.length) return NextResponse.json({ error: "Üyelikteki birimlerden biri bulunamadı veya aktif değil." }, { status: 400 });
     const passwordHash = await bcrypt.hash(password, 12);
