@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { isValidSystemAccountRole, isValidUnitMembershipRole } from "@/lib/authorization";
+import { isValidSystemAccountRole, isValidUnitMembershipAssignments } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 
@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const memberships = body.memberships;
     if (memberships !== undefined && !Array.isArray(memberships)) return NextResponse.json({ error: "Birim üyelikleri liste olmalıdır." }, { status: 400 });
     if (Array.isArray(memberships)) {
-      if (memberships.length > 50 || memberships.some((m: any) => !m || typeof m.unitId !== "string" || !isValidUnitMembershipRole(m.role)) || new Set(memberships.map((m: any) => m.unitId)).size !== memberships.length) {
+      if (!isValidUnitMembershipAssignments(memberships)) {
         return NextResponse.json({ error: "Birim üyeliği veya birim rolü geçersiz." }, { status: 400 });
       }
       const units = await prisma.orgUnit.findMany({ where: { id: { in: memberships.map((m: any) => m.unitId) }, isActive: true }, select: { id: true } });
