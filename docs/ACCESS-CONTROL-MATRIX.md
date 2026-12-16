@@ -47,7 +47,11 @@ Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız ol
 - Tüm doküman, birim, aktarım ve denetim API uçları sunucu tarafında oturum doğrular.
 - Doküman listesi ve detayları birim üyeliği kapsamına göre filtrelenir.
 - Doküman düzenleme, sürüm, dış kaynak ve saklama kaydı işlemleri birim düzenleme yetkisi ister.
-- Onay görevleri ve kararları birim inceleme/onay yetkisi ister.
+- Onay görevleri mutlaka sorumlu organizasyon birimine bağlanır.
+- Atanmış onaylayıcı, ilgili birimde etkin UNIT_MANAGER veya REVIEWER üyeliğine sahip olmalıdır; karar anında üyelik yeniden doğrulanır.
+- Atanmamış birim onay görevi, yalnızca ilgili birimin etkin UNIT_MANAGER veya REVIEWER üyeleri tarafından karara bağlanabilir.
+- Görev ataması tek başına yetki oluşturmaz; görev sorumluluğu ve güncel birim rolü birlikte kontrol edilir.
+- Doküman ve onay yetkilendirme kuralları için otomatik negatif testler eklenmiştir.
 - Kullanıcı hesabı ve üyelik yönetimi yalnızca ADMIN rolüne açıktır.
 - Birim organizasyon yapısı ve genel denetim görünümü ADMIN veya GOVERNANCE_ADMIN rolüne açıktır.
 - Hassas işlemlerde denetim kaydına oturum açmış aktörün kullanıcı kimliği yazılır.
