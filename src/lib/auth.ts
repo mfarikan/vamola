@@ -42,20 +42,22 @@ export async function clearSession() {
   });
 }
 
-export async function getSession(): Promise<SessionUser | null> {
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
+export async function resolveSessionToken(token: string | undefined, db = prisma, now = new Date()): Promise<SessionUser | null> {
   if (!token || token.length > 128) return null;
-  const session = await prisma.authSession.findFirst({
-    where: { tokenHash: hashSessionToken(token), revokedAt: null, expiresAt: { gt: new Date() }, user: { isActive: true } },
+  const session = await db.authSession.findFirst({
+    where: { tokenHash: hashSessionToken(token), revokedAt: null, expiresAt: { gt: now }, user: { isActive: true } },
     include: { user: { include: { memberships: { include: { unit: { select: { isActive: true } } } } } } }
   });
   if (!session) return null;
-  const now = new Date();
   return {
     id: session.user.id, email: session.user.email, displayName: session.user.displayName, systemRole: session.user.systemRole, mfaEnabled: session.user.mfaEnabled,
-    memberships: session.user.memberships.filter(m => m.unit.isActive && m.validFrom <= now && (!m.validTo || m.validTo > now))
+    memberships: session.user.memberships.filter((m: { unit: { isActive: boolean }; validFrom: Date; validTo: Date | null }) => m.unit.isActive && m.validFrom <= now && (!m.validTo || m.validTo > now))
   };
+}
+
+export async function getSession(): Promise<SessionUser | null> {
+  const jar = await cookies();
+  return resolveSessionToken(jar.get(SESSION_COOKIE)?.value);
 }
 
 export async function requireSession() {
