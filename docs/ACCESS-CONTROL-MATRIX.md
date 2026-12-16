@@ -75,7 +75,7 @@ Gizlilik erişim yönetimi API'si yalnızca GOVERNANCE_ADMIN rolüne açıktır.
 
 CONFIDENTIAL/RESTRICTED sınıfından PUBLIC/INTERNAL sınıfına geçişte eski açık erişim yetkileri veritabanında korunur; sınıf yeniden yükseltilirse tekrar etkili olurlar. Bu nedenle gizlilik seviyesi düşürüldüğünde erişim yetkilerinin ayrıca gözden geçirilmesi gerekir.
 
-DocumentAccessGrant veritabanı migration'ı ve otomatik yetkilendirme testleri eklenmiştir. API uçlarının tamamı için yatay yetki yükseltme testleri ve arayüzde erişim yönetimi henüz tamamlanmalıdır.
+DocumentAccessGrant veritabanı migration'ı, kullanıcı/birim bazlı yetki yönetimi API'si ve GOVERNANCE_ADMIN için erişim yönetimi ekranı eklenmiştir. Doküman listesi, detay, onay görevleri/kararları, denetim geçmişi, sürüm, dış kaynak ve saklama API'lerinde gizlilik kontrolü uygulanmıştır. Yetkilendirme yardımcıları için otomatik testler vardır; tüm API uçlarını kapsayan entegrasyon seviyesinde yatay yetki yükseltme testleri ve gerçek veritabanında migration doğrulaması hâlâ gereklidir.
 
 INTERNAL varsayılan sınıftır. PUBLIC olarak sınıflandırma, dokümanın tüm oturum açmış kullanıcılara açık olmasının uygun olduğu teyit edilerek yapılmalıdır.
 
