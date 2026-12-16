@@ -149,6 +149,10 @@ model UserAccount {
   approvals   ApprovalTask[]
   sessions    AuthSession[]
   passwordResetTokens PasswordResetToken[]
+  mfaBackupCodes MfaBackupCode[]
+  mfaEnabled Boolean @default(false)
+  mfaSecretEncrypted String?
+  mfaPendingSecretEncrypted String?
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 }
@@ -269,4 +273,16 @@ model UserInvitation {
 
   @@index([email, createdAt])
   @@index([expiresAt])
+}
+
+
+model MfaBackupCode {
+  id        String      @id @default(cuid())
+  userId    String
+  tokenHash String      @unique
+  usedAt    DateTime?
+  createdAt DateTime    @default(now())
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
 }
