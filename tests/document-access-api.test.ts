@@ -68,7 +68,10 @@ test("GOVERNANCE_ADMIN can grant, inspect and revoke access with audit events", 
 test("unit grant permits active owner-unit members but blocks cross-unit users and ADMIN without explicit grant", async () => {
   const { db } = harness();
   const doc = await db.document.findUnique({});
-  assert.equal((await readDocumentResponse("doc-1", unitA, db as never)).status, 200);
+  const allowed = await readDocumentResponse("doc-1", unitA, db as never);
+  assert.equal(allowed.status, 200);
+  const allowedBody = await allowed.json() as { data: Record<string, unknown> };
+  assert.equal("accessGrants" in allowedBody.data, false, "grant internals must not leak in document response");
   assert.equal((await readDocumentResponse("doc-1", unitB, db as never)).status, 403);
   assert.equal((await readDocumentResponse("doc-1", admin, db as never)).status, 403);
   assert.equal(doc.confidentiality, "CONFIDENTIAL");
@@ -82,6 +85,22 @@ test("direct user grant permits a cross-unit user; revocation removes that acces
   const revoked = await handlers.DELETE(new Request("http://localhost?grantId=grant-user", { method: "DELETE" }), { params });
   assert.equal(revoked.status, 200);
   assert.equal((await readDocumentResponse("doc-1", unitB, db as never)).status, 403);
+});
+
+test("grant API rejects ambiguous targets and non-protected documents", async () => {
+  const { handlers, db } = harness();
+  const both = await handlers.POST(new Request("http://localhost", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ userId: "target", unitId: "unit-a" })
+  }), { params });
+  assert.equal(both.status, 400);
+
+  (db.document.findUnique as any) = async () => ({ id: "doc-public", confidentiality: "PUBLIC" });
+  const publicDoc = await handlers.POST(new Request("http://localhost", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ userId: "target" })
+  }), { params: Promise.resolve({ id: "doc-public" }) });
+  assert.equal(publicDoc.status, 409);
 });
 
 test("GOVERNANCE_ADMIN has no implicit content access; an explicit grant is required", async () => {
