@@ -22,7 +22,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (!canManageGrants(auth.user!.systemRole)) return NextResponse.json({ error: "Gizlilik erişim yetkilerini yönetme izniniz yok." }, { status: 403 });
+  if (!canManageDocumentAccess(auth.user!)) return NextResponse.json({ error: "Gizlilik erişim yetkilerini yönetme izniniz yok." }, { status: 403 });
   try {
     const { id } = await params;
     const body = await request.json();
