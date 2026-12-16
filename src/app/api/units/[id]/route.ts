@@ -86,7 +86,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
       });
       await tx.auditEvent.create({
-        data: { entityType: "OrgUnit", entityId: id, action: "UPDATED", details: { changedFields: Object.keys(data) } }
+        data: { entityType: "OrgUnit", entityId: id, actorId: auth.user!.id, action: "UPDATED", details: { changedFields: Object.keys(data) } }
       });
       return updated;
     });
