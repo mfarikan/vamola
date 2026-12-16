@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 
 export const SESSION_COOKIE = "vamola_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 8;
-export const SYSTEM_ROLES = ["ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"] as const;
+export const SYSTEM_ROLES = ["USER", "ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"] as const;
 export type SystemRole = typeof SYSTEM_ROLES[number];
 export type SessionUser = {
   id: string; email: string; displayName: string; systemRole: string; mfaEnabled: boolean;
