@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !displayName || displayName.length > 120 || password.length < 12 || password.length > 128) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !displayName || displayName.length > 120 || password.length < 12 || password.length > 128 || Buffer.byteLength(password, "utf8") > 72) {
       return NextResponse.json({ error: "Geçerli e-posta, ad ve en az 12 karakterli parola gereklidir." }, { status: 400 });
     }
     const passwordHash = await bcrypt.hash(password, 12);
