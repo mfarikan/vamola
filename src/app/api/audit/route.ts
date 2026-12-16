@@ -39,10 +39,34 @@ export async function GET(request: NextRequest) {
     }
     if (from && to && from > to) return NextResponse.json({ error: "Başlangıç tarihi bitiş tarihinden sonra olamaz." }, { status: 400 });
 
+    const grantSubjects = [
+      { userId: auth.user!.id },
+      ...(auth.user!.memberships.length ? [{ unitId: { in: auth.user!.memberships.map(m => m.unitId) } }] : [])
+    ];
+    const candidateDocuments = await prisma.document.findMany({
+      where: {
+        OR: [
+          { confidentiality: { notIn: ["CONFIDENTIAL", "RESTRICTED"] } },
+          { accessGrants: { some: { OR: grantSubjects } } }
+        ]
+      },
+      select: {
+        id: true, ownerUnitId: true, confidentiality: true,
+        accessGrants: { select: { userId: true, unitId: true } }
+      }
+    });
+    const readableDocumentIds = candidateDocuments
+      .filter(document => canReadDocument(auth.user!, document.ownerUnitId, document.confidentiality, document.accessGrants))
+      .map(document => document.id);
+
     const where = {
       ...(action ? { action } : {}),
       ...(entityType ? { entityType } : {}),
       ...(entityId ? { entityId } : {}),
+      OR: [
+        { entityType: { not: "Document" } },
+        { entityType: "Document", entityId: { in: readableDocumentIds } }
+      ],
       ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {})
     };
     const [events, total] = await prisma.$transaction([
