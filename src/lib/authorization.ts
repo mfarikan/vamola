@@ -1,3 +1,4 @@
+export type AccessGrant = { userId: string | null; unitId: string | null };
 export type AccessUser = {
   id: string;
   systemRole: string;
@@ -7,6 +8,7 @@ export type AccessUser = {
 const GLOBAL_DOCUMENT_ROLES = ["ADMIN", "GOVERNANCE_ADMIN"] as const;
 const EDIT_ROLES = ["UNIT_MANAGER", "DOCUMENT_OWNER", "EDITOR"] as const;
 const REVIEW_ROLES = ["UNIT_MANAGER", "REVIEWER"] as const;
+const HIGH_CONFIDENTIALITY = ["CONFIDENTIAL", "RESTRICTED"] as const;
 
 export function hasSystemRole(user: AccessUser, roles: readonly string[]) {
   return user.systemRole === "ADMIN" || roles.includes(user.systemRole);
@@ -16,8 +18,18 @@ export function hasUnitRole(user: AccessUser, unitId: string, roles: readonly st
   return user.systemRole === "ADMIN" || user.memberships.some(m => m.unitId === unitId && roles.includes(m.role));
 }
 
-export function canReadDocument(user: AccessUser, ownerUnitId: string | null) {
+export function canReadDocument(
+  user: AccessUser,
+  ownerUnitId: string | null,
+  confidentiality = "INTERNAL",
+  grants: AccessGrant[] = []
+) {
+  if (HIGH_CONFIDENTIALITY.includes(confidentiality as typeof HIGH_CONFIDENTIALITY[number])) {
+    return grants.some(g => (g.userId !== null && g.userId === user.id) ||
+      (g.unitId !== null && user.memberships.some(m => m.unitId === g.unitId)));
+  }
   if (GLOBAL_DOCUMENT_ROLES.includes(user.systemRole as typeof GLOBAL_DOCUMENT_ROLES[number])) return true;
+  if (confidentiality === "PUBLIC") return true;
   return !!ownerUnitId && user.memberships.some(m => m.unitId === ownerUnitId);
 }
 
