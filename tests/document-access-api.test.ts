@@ -37,7 +37,7 @@ const params = Promise.resolve({ id: "doc-1" });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 test("access-grant API rejects unauthenticated requests before touching records", async () => {
-  const { handlers } = createDocumentAccessHandlers({
+  const handlers = createDocumentAccessHandlers({
     requireSession: async () => ({ user: null, response: NextResponse.json({ error: "Oturum açmanız gerekiyor." }, { status: 401 }) }),
     prisma: {} as never
   });
