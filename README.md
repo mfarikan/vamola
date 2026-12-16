@@ -28,11 +28,11 @@ Kimlik doğrulama, oturum yönetimi ve ilk sistem/birim rol kontrolleri [Erişim
 
 ## Hesap güvenliği
 
-Kullanıcılar `/account` ekranından parolalarını değiştirebilir ve etkin oturumlarını yönetebilir. `/forgot-password` tek kullanımlık parola yenileme bağlantısı gönderir; `/users/invite` yönetici tarafından e-posta daveti oluşturur; davet alan kişi `/accept-invitation` üzerinden kendi parolasını belirler. Parola sıfırlama bağlantısı 30 dakika, davet bağlantısı 48 saat geçerlidir; token veritabanında yalnızca SHA-256 özetiyle saklanır. Parola sıfırlamada mevcut oturumlar iptal edilir.
+Kullanıcılar `/account` ekranından parolalarını değiştirebilir ve etkin oturumlarını yönetebilir. `/forgot-password` tek kullanımlık parola yenileme bağlantısı gönderir; `/users/invite` yönetici tarafından e-posta daveti oluşturur; davet alan kişi `/accept-invitation` üzerinden kendi parolasını belirler. Parola sıfırlama bağlantısı 30 dakika, davet bağlantısı 48 saat geçerlidir; token veritabanında yalnızca SHA-256 özetiyle saklanır. Parola sıfırlamada mevcut oturumlar iptal edilir. Kullanıcılar `/account` ekranından TOTP tabanlı MFA'yı kurabilir; TOTP sırları AES-256-GCM ile şifrelenerek saklanır ve tek kullanımlık kurtarma kodları etkinleştirme sırasında yalnızca bir kez gösterilir. MFA kurulumu için 32 baytlık hex `MFA_ENCRYPTION_KEY` gereklidir; anahtar güvenli sır yöneticisinde tutulmalı ve yedeklenmelidir.
 
 Parola kurtarma ve davet için Resend e-posta hizmeti gerekir. `.env` dosyasında `RESEND_API_KEY`, doğrulanmış gönderici adresi `EMAIL_FROM` ve HTTPS taban adresi `APP_BASE_URL` tanımlanmalıdır. `.env.example` içindeki örnek değerler gerçek kimlik bilgisi değildir. E-posta hizmeti yapılandırılmadıysa işlemler gönderilmiş gibi gösterilmez.
 
-Giriş denemeleri e-posta tanımlayıcısı ve istemci IP özeti üzerinden 15 dakikalık pencerede sınırlandırılır; eski deneme kayıtları giriş akışında temizlenir. IP tabanlı sınırın güvenilir olması için uygulama, istemci tarafından sağlanan yönlendirme başlıklarını temizleyip kendi `x-forwarded-for` değerini yazan güvenilir bir ters vekil arkasında çalıştırılmalıdır. MFA henüz uygulanmamıştır.
+Giriş denemeleri e-posta tanımlayıcısı ve istemci IP özeti üzerinden 15 dakikalık pencerede sınırlandırılır; eski deneme kayıtları giriş akışında temizlenir. IP tabanlı sınırın güvenilir olması için uygulama, istemci tarafından sağlanan yönlendirme başlıklarını temizleyip kendi `x-forwarded-for` değerini yazan güvenilir bir ters vekil arkasında çalıştırılmalıdır. MFA, TOTP ve kurtarma kodlarıyla uygulanmıştır; üretim öncesi authenticator uyumluluk ve MFA negatif testleri ayrıca yürütülmelidir.
 
 ## Mevcut geliştirme kapsamı
 
@@ -58,7 +58,7 @@ Aktarım, ENV-001–ENV-061 envanter kimliklerini ayrı bir eski kayıt alanınd
 
 Bu uygulama henüz üretim ortamına hazır değildir. Gerçek kayıtları veya kişisel verileri yüklemeyin.
 
-- MFA, kalıcı hız sınırlama izleme ve kapsamlı güvenlik testi
+- MFA anahtar yönetimi, authenticator uyumluluk/negatif testleri, kalıcı hız sınırlama izleme ve kapsamlı güvenlik testi
 - Güvenli dosya yükleme ve kalıcı nesne depolama (S3 uyumlu veya eşdeğer)
 - Üretim veritabanı, kontrollü migration planı, yedekleme ve geri yükleme testi
 - Mevcut dokümanların dosya/sürüm doğrulaması ve 61 kayıtlık envanter aktarımının kontrollü kabulü
