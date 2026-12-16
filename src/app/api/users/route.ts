@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const password = typeof body.password === "string" ? body.password : "";
     const systemRole = typeof body.systemRole === "string" ? body.systemRole : "USER";
     const allowedRoles = ["USER", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"];
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || displayName.length < 2 || displayName.length > 120 || password.length < 12 || password.length > 128 || !allowedRoles.includes(systemRole)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || displayName.length < 2 || displayName.length > 120 || password.length < 12 || password.length > 128 || Buffer.byteLength(password, "utf8") > 72 || !allowedRoles.includes(systemRole)) {
       return NextResponse.json({ error: "Kullanıcı bilgileri, sistem rolü veya parola politikası geçersiz." }, { status: 400 });
     }
     const memberships = Array.isArray(body.memberships) ? body.memberships : [];
