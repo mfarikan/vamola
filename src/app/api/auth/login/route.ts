@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     if (!user || !valid || !user.isActive) return NextResponse.json({ error: "E-posta veya parola hatalı." }, { status: 401 });
 
     if (user.mfaEnabled) {
+      if (totpCode && backupCode) return NextResponse.json({ error: "Tek seferde yalnızca bir doğrulama kodu kullanın." }, { status: 400 });
       if (!totpCode && !backupCode) return NextResponse.json({ data: { mfaRequired: true } });
       let verified = false;
       if (totpCode && user.mfaSecretEncrypted) {
