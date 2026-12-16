@@ -17,15 +17,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return NextResponse.json({ error: "Kaynak bağlantısı geçerli bir HTTP veya HTTPS adresi olmalıdır." }, { status: 400 });
       }
     }
-    const reference = await prisma.externalReference.create({
+    const reference = await prisma.$transaction(async tx => {
+      const created = await tx.externalReference.create({
       data: {
         documentId: id, sourceTitle, issuer: body.issuer || null,
         sourceUrl: body.sourceUrl || null, sourceVersion: body.sourceVersion || null,
         sourceDate: body.sourceDate ? new Date(body.sourceDate) : null, note: body.note || null
       }
     });
-    await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: id, action: "EXTERNAL_REFERENCE_ADDED", details: { sourceTitle, sourceUrl: body.sourceUrl || null } }
+      await tx.auditEvent.create({
+        data: { entityType: "Document", entityId: id, action: "EXTERNAL_REFERENCE_ADDED", details: { sourceTitle, sourceUrl: body.sourceUrl || null } }
+      });
+      return created;
     });
     return NextResponse.json({ data: reference }, { status: 201 });
   } catch {
