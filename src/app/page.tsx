@@ -208,6 +208,7 @@ export default function Home() {
         <div className="nav-label">ÇALIŞMA ALANI</div>
         <a className="nav-item active" href="#"><span>▦</span> Genel Bakış</a>
         <a className="nav-item" href="#documents"><span>▤</span> Dokümanlar</a>
+        <a className="nav-item" href="/audit"><span>◷</span> İşlem geçmişi</a>
         <a className="nav-item" href="#units"><span>⌂</span> Organizasyon</a>
         <div className="sidebar-bottom"><div className="system-dot" /> Sistem çekirdeği <span>v0.1</span></div>
       </aside>
