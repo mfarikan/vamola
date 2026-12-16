@@ -21,10 +21,31 @@ test("document access is limited to the owning active unit membership", () => {
   assert.equal(canReadDocument(user("USER", [{unitId:"unit-a",role:"VIEWER"}]), null), false);
 });
 
-test("global document roles can read records independently of unit membership", () => {
-  for (const role of ["ADMIN", "GOVERNANCE_ADMIN"]) {
-    assert.equal(canReadDocument(user(role), "unit-a"), true);
-    assert.equal(canReadDocument(user(role), null), true);
+test("PUBLIC records are readable by authenticated users and global roles", () => {
+  assert.equal(canReadDocument(user("USER"), null, "PUBLIC"), true);
+  assert.equal(canReadDocument(user("ADMIN"), null, "PUBLIC"), true);
+  assert.equal(canReadDocument(user("GOVERNANCE_ADMIN"), null, "PUBLIC"), true);
+});
+
+test("INTERNAL records remain scoped to the owning unit except for global roles", () => {
+  assert.equal(canReadDocument(user("USER", [{unitId:"unit-a",role:"VIEWER"}]), "unit-a", "INTERNAL"), true);
+  assert.equal(canReadDocument(user("USER", [{unitId:"unit-b",role:"EDITOR"}]), "unit-a", "INTERNAL"), false);
+  assert.equal(canReadDocument(user("ADMIN"), "unit-a", "INTERNAL"), true);
+  assert.equal(canReadDocument(user("GOVERNANCE_ADMIN"), "unit-a", "INTERNAL"), true);
+});
+
+test("CONFIDENTIAL and RESTRICTED require explicit user or unit grants, including for administrators", () => {
+  const admin = user("ADMIN");
+  const governance = user("GOVERNANCE_ADMIN");
+  const ordinary = user("USER", [{unitId:"unit-a",role:"VIEWER"}]);
+  for (const level of ["CONFIDENTIAL", "RESTRICTED"]) {
+    assert.equal(canReadDocument(admin, "unit-a", level), false);
+    assert.equal(canReadDocument(governance, "unit-a", level), false);
+    assert.equal(canReadDocument(ordinary, "unit-a", level), false);
+    assert.equal(canReadDocument(admin, "unit-a", level, [{userId:"admin-id",unitId:null}]), false);
+    assert.equal(canReadDocument(admin, "unit-a", level, [{userId:admin.id,unitId:null}]), true);
+    assert.equal(canReadDocument(governance, "unit-a", level, [{userId:governance.id,unitId:null}]), true);
+    assert.equal(canReadDocument(ordinary, "unit-a", level, [{userId:null,unitId:"unit-a"}]), true);
   }
 });
 
