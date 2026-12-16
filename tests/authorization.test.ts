@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canReadDocument,
+  canManageDocumentAccess,
   canEditDocument,
   canReviewDocument,
   canDecideApprovalTask,
@@ -118,4 +119,11 @@ test("only global governance roles can remove a document owner assignment", () =
   assert.equal(canRemoveDocumentOwner(user("GOVERNANCE_ADMIN")), true);
   assert.equal(canRemoveDocumentOwner(user("UNIT_MANAGER", [{unitId:"unit-a",role:"UNIT_MANAGER"}])), false);
   assert.equal(canRemoveDocumentOwner(user("USER", [{unitId:"unit-a",role:"EDITOR"}])), false);
+});
+
+test("only GOVERNANCE_ADMIN can manage explicit confidentiality grants", () => {
+  assert.equal(canManageDocumentAccess(user("GOVERNANCE_ADMIN")), true);
+  assert.equal(canManageDocumentAccess(user("ADMIN")), false);
+  assert.equal(canManageDocumentAccess(user("UNIT_MANAGER", [{unitId:"unit-a",role:"UNIT_MANAGER"}])), false);
+  assert.equal(canManageDocumentAccess(user("USER")), false);
 });
