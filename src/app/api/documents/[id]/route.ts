@@ -85,6 +85,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (body.ownerUnitId && typeof body.ownerUnitId !== "string") {
         return NextResponse.json({ error: "Sorumlu birim seçimi geçersiz." }, { status: 400 });
       }
+      if (body.ownerUnitId && !canEditDocument(auth.user!, body.ownerUnitId)) return NextResponse.json({ error: "Dokümanı hedef birime taşıma yetkiniz yok." }, { status: 403 });
       if (body.ownerUnitId) {
         const unit = await prisma.orgUnit.findFirst({ where: { id: body.ownerUnitId, isActive: true }, select: { id: true } });
         if (!unit) return NextResponse.json({ error: "Seçilen sorumlu birim bulunamadı veya aktif değil." }, { status: 400 });
