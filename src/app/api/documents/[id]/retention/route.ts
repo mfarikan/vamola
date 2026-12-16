@@ -36,7 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!category) return NextResponse.json({ error: "Saklama kategorisi belirtilmelidir." }, { status: 400 });
     const document = await prisma.document.findUnique({ where: { id }, select: { id: true } });
     if (!document) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
-    const event = await prisma.retentionEvent.create({
+    const event = await prisma.$transaction(async tx => {
+      const created = await tx.retentionEvent.create({
       data: {
         documentId: id,
         category,
@@ -47,8 +48,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         decidedBy: typeof body.decidedBy === "string" ? body.decidedBy.trim() || null : null
       }
     });
-    await prisma.auditEvent.create({
-      data: { entityType: "Document", entityId: id, action: "RETENTION_EVENT_CREATED", details: { retentionEventId: event.id, category } }
+      await tx.auditEvent.create({
+        data: { entityType: "Document", entityId: id, action: "RETENTION_EVENT_CREATED", details: { retentionEventId: created.id, category } }
+      });
+      return created;
     });
     return NextResponse.json({ data: event }, { status: 201 });
   } catch {
