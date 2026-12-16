@@ -8,7 +8,7 @@ export const SESSION_TTL_SECONDS = 60 * 60 * 8;
 export const SYSTEM_ROLES = ["ADMIN", "GOVERNANCE_ADMIN", "UNIT_MANAGER", "EDITOR", "REVIEWER", "VIEWER"] as const;
 export type SystemRole = typeof SYSTEM_ROLES[number];
 export type SessionUser = {
-  id: string; email: string; displayName: string; systemRole: string;
+  id: string; email: string; displayName: string; systemRole: string; mfaEnabled: boolean;
   memberships: Array<{ unitId: string; role: string; validFrom: Date; validTo: Date | null }>;
 };
 
@@ -35,7 +35,7 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!session) return null;
   const now = new Date();
   return {
-    id: session.user.id, email: session.user.email, displayName: session.user.displayName, systemRole: session.user.systemRole,
+    id: session.user.id, email: session.user.email, displayName: session.user.displayName, systemRole: session.user.systemRole, mfaEnabled: session.user.mfaEnabled,
     memberships: session.user.memberships.filter(m => m.validFrom <= now && (!m.validTo || m.validTo > now))
   };
 }
