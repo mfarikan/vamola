@@ -21,8 +21,8 @@
 
 | Rol | Kapsam |
 |---|---|
-| ADMIN | Tüm sistem kayıtları, kullanıcılar, roller, birimler ve denetim kayıtları |
-| GOVERNANCE_ADMIN | Kurumsal/genel doküman erişimi, envanter aktarımı, birim yönetimi ve genel denetim görünümü |
+| ADMIN | Kullanıcı hesabı ve üyelik yönetimi; PUBLIC/INTERNAL dokümanlarda global işlem yetkisi; genel denetim görünümü ve organizasyon yapısını görüntüleme. Birim yapısını değiştiremez; CONFIDENTIAL/RESTRICTED kayıtlara açık yetki olmadan erişemez. |
+| GOVERNANCE_ADMIN | PUBLIC/INTERNAL dokümanlarda global işlem yetkisi; envanter aktarımı; organizasyon birimlerini oluşturma/değiştirme; gizlilik erişim yetkilerini yönetme ve genel denetim görünümü. CONFIDENTIAL/RESTRICTED kayıtlara açık yetki olmadan erişemez. |
 | USER | Varsayılan hesap rolü; erişim birim üyelikleriyle belirlenir |
 
 Birim sorumlulukları (UNIT_MANAGER, DOCUMENT_OWNER, EDITOR, REVIEWER, VIEWER) sistem rolü değildir; yalnızca ilgili organizasyon birimine ait, geçerlilik tarihleri bulunan üyeliklerde atanır.
@@ -53,9 +53,10 @@ ADMIN ve GOVERNANCE_ADMIN, PUBLIC ve INTERNAL kayıtları birim üyeliğinden ba
 - Atanmış onaylayıcı, ilgili birimde etkin UNIT_MANAGER veya REVIEWER üyeliğine sahip olmalıdır; karar anında üyelik yeniden doğrulanır.
 - Atanmamış birim onay görevi, yalnızca ilgili birimin etkin UNIT_MANAGER veya REVIEWER üyeleri tarafından karara bağlanabilir.
 - Görev ataması tek başına yetki oluşturmaz; görev sorumluluğu ve güncel birim rolü birlikte kontrol edilir.
-- Doküman ve onay yetkilendirme kuralları için otomatik negatif testler eklenmiştir.
-- Kullanıcı hesabı ve üyelik yönetimi yalnızca ADMIN rolüne açıktır.
-- Birim organizasyon yapısı ve genel denetim görünümü ADMIN veya GOVERNANCE_ADMIN rolüne açıktır.
+- Doküman ve onay yetkilendirme kuralları için otomatik negatif testler; sistem rolü/birim rolü ayrımı, kullanıcı ve birim yönetimi, envanter aktarımı yetkisi için PostgreSQL ve gerçek HTTP oturum testleri eklenmiştir.
+- Kullanıcı hesabı ve üyelik yönetimi yalnızca ADMIN rolüne açıktır. Sistem hesabı rolleri USER, ADMIN ve GOVERNANCE_ADMIN ile sınırlıdır; UNIT_MANAGER, DOCUMENT_OWNER, EDITOR, REVIEWER ve VIEWER yalnızca birim üyeliğinde atanabilir.
+- Birim organizasyon yapısı ADMIN ve GOVERNANCE_ADMIN tarafından görüntülenebilir; oluşturma, değiştirme, pasifleştirme ve yeniden etkinleştirme işlemleri yalnızca GOVERNANCE_ADMIN rolüne açıktır.
+- Envanter aktarımı ve gizlilik erişim yönetimi yalnızca GOVERNANCE_ADMIN rolüne açıktır. Genel denetim görünümü ADMIN ve GOVERNANCE_ADMIN tarafından kullanılabilir.
 - Hassas işlemlerde denetim kaydına oturum açmış aktörün kullanıcı kimliği yazılır.
 
 ## 5. Gizlilik sınıfları erişim matrisi
@@ -73,7 +74,7 @@ Gizlilik erişim yönetimi API'si yalnızca GOVERNANCE_ADMIN rolüne açıktır.
 
 CONFIDENTIAL/RESTRICTED sınıfından PUBLIC/INTERNAL sınıfına geçişte eski açık erişim yetkileri veritabanında korunur; sınıf yeniden yükseltilirse tekrar etkili olurlar. Bu nedenle gizlilik seviyesi düşürüldüğünde erişim yetkilerinin ayrıca gözden geçirilmesi gerekir.
 
-DocumentAccessGrant veritabanı migration'ı, kullanıcı/birim bazlı yetki yönetimi API'si ve GOVERNANCE_ADMIN için erişim yönetimi ekranı eklenmiştir. Doküman listesi, detay, onay görevleri/kararları, denetim geçmişi, sürüm, dış kaynak ve saklama API'lerinde gizlilik kontrolü uygulanmıştır. Yetkilendirme yardımcıları için otomatik testler vardır; tüm API uçlarını kapsayan entegrasyon seviyesinde yatay yetki yükseltme testleri ve gerçek veritabanında migration doğrulaması hâlâ gereklidir.
+DocumentAccessGrant veritabanı migration'ı, kullanıcı/birim bazlı yetki yönetimi API'si ve GOVERNANCE_ADMIN için erişim yönetimi ekranı eklenmiştir. Doküman listesi, detay, onay görevleri/kararları, denetim geçmişi, sürüm, dış kaynak ve saklama API'lerinde gizlilik kontrolü uygulanmıştır. CI, migration ön koşullarını ve kısıt/indeksleri PostgreSQL üzerinde doğrular; API için birim, PostgreSQL ve gerçek HTTP oturum testleri çalıştırır. Bununla birlikte bu testler tüm API uçlarının ve tüm rol/birim kombinasyonlarının eksiksiz bağımsız güvenlik denetimi yerine geçmez.
 
 INTERNAL varsayılan sınıftır. PUBLIC olarak sınıflandırma, dokümanın tüm oturum açmış kullanıcılara açık olmasının uygun olduğu teyit edilerek yapılmalıdır.
 
