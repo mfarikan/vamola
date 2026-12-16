@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { decryptMfaSecret, generateBackupCodes, hashBackupCode, verifyTotp } from "@/lib/mfa";
+import { decryptMfaSecret, generateBackupCodes, hashBackupCode, matchingTotpStep } from "@/lib/mfa";
 
 export const runtime = "nodejs";
 
@@ -14,12 +14,13 @@ export async function POST(request: NextRequest) {
     const account = await prisma.userAccount.findUnique({ where: { id: user.id }, select: { mfaPendingSecretEncrypted: true, mfaEnabled: true } });
     if (!account?.mfaPendingSecretEncrypted || account.mfaEnabled) return NextResponse.json({ error: "Bekleyen MFA kurulumu bulunamadı." }, { status: 409 });
     const secret = decryptMfaSecret(account.mfaPendingSecretEncrypted);
-    if (!verifyTotp(secret, code)) return NextResponse.json({ error: "Doğrulama kodu geçersiz." }, { status: 400 });
+    const step = matchingTotpStep(secret, code);
+    if (step === null) return NextResponse.json({ error: "Doğrulama kodu geçersiz." }, { status: 400 });
     const codes = generateBackupCodes();
     const result = await prisma.$transaction(async tx => {
       const updated = await tx.userAccount.updateMany({
         where: { id: user.id, mfaEnabled: false, mfaPendingSecretEncrypted: account.mfaPendingSecretEncrypted },
-        data: { mfaEnabled: true, mfaSecretEncrypted: account.mfaPendingSecretEncrypted, mfaPendingSecretEncrypted: null }
+        data: { mfaEnabled: true, mfaSecretEncrypted: account.mfaPendingSecretEncrypted, mfaPendingSecretEncrypted: null, mfaLastUsedStep: BigInt(step) }
       });
       if (updated.count !== 1) throw new Error("MFA_SETUP_CHANGED");
       await tx.mfaBackupCode.deleteMany({ where: { userId: user.id } });
