@@ -28,7 +28,7 @@ Kimlik doğrulama yardımcılarının birim testleri `npm test` komutuyla çalı
 
 Güncel ürün adları SPEDIXIVA, ADEXIVA, ACADIXIVA ve COACHIXIVA olarak esas alınır. Alt ürün/modül adları ve eski ad eşleştirmeleri [Ürün ve Alan Adı İsimlendirme Sicili](docs/PRODUCT-NAMING-REGISTER.md) içinde tutulur. Eski doküman ve envanter kayıtlarındaki adlar tarihsel alias olarak korunur; kayıt kimlikleri ve denetim geçmişi değiştirilmez.
 
-Kimlik doğrulama, oturum yönetimi ve ilk sistem/birim rol kontrolleri [Erişim Kontrolü Matrisi](docs/ACCESS-CONTROL-MATRIX.md) içinde açıklanır. Bu ilk sürüm üretim güvenlik onayı değildir.
+Kimlik doğrulama, oturum yönetimi ve sistem/birim rol kontrolleri [Erişim Kontrolü Matrisi](docs/ACCESS-CONTROL-MATRIX.md) içinde; kurulum adımları [Hesap Güvenliği Kurulum Rehberi](docs/SECURITY-SETUP.md) içinde açıklanır. Bu ilk sürüm üretim güvenlik onayı değildir.
 
 ## Hesap güvenliği
 
