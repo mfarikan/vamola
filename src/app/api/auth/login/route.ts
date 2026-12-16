@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
-import { decryptMfaSecret, hashBackupCode, verifyTotp } from "@/lib/mfa";
+import { decryptMfaSecret, hashBackupCode, matchingTotpStep } from "@/lib/mfa";
 
 export const runtime = "nodejs";
 const WINDOW_MS = 15 * 60 * 1000;
@@ -52,7 +52,16 @@ export async function POST(request: NextRequest) {
     if (user.mfaEnabled) {
       if (!totpCode && !backupCode) return NextResponse.json({ data: { mfaRequired: true } });
       let verified = false;
-      if (totpCode && user.mfaSecretEncrypted) verified = verifyTotp(decryptMfaSecret(user.mfaSecretEncrypted), totpCode);
+      if (totpCode && user.mfaSecretEncrypted) {
+        const step = matchingTotpStep(decryptMfaSecret(user.mfaSecretEncrypted), totpCode);
+        if (step !== null) {
+          const accepted = await prisma.userAccount.updateMany({
+            where: { id: user.id, mfaEnabled: true, OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: BigInt(step) } }] },
+            data: { mfaLastUsedStep: BigInt(step) }
+          });
+          verified = accepted.count === 1;
+        }
+      }
       if (backupCode) {
         const consumed = await prisma.$transaction(async tx => {
           const result = await tx.mfaBackupCode.updateMany({
