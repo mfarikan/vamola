@@ -24,6 +24,8 @@ Uygulama varsayılan olarak http://localhost:3000 adresinde açılır.
 
 Güncel ürün adları SPEDIXIVA, ADEXIVA, ACADIXIVA ve COACHIXIVA olarak esas alınır. Alt ürün/modül adları ve eski ad eşleştirmeleri [Ürün ve Alan Adı İsimlendirme Sicili](docs/PRODUCT-NAMING-REGISTER.md) içinde tutulur. Eski doküman ve envanter kayıtlarındaki adlar tarihsel alias olarak korunur; kayıt kimlikleri ve denetim geçmişi değiştirilmez.
 
+Kimlik doğrulama, oturum yönetimi ve ilk sistem/birim rol kontrolleri [Erişim Kontrolü Matrisi](docs/ACCESS-CONTROL-MATRIX.md) içinde açıklanır. Bu ilk sürüm üretim güvenlik onayı değildir.
+
 ## Mevcut geliştirme kapsamı
 
 - Merkezi doküman sicili, kayıt numarası ve arama
