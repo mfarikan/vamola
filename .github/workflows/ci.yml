@@ -52,3 +52,20 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
       - run: npm run build
+      - name: Start application for HTTP integration tests
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/vamola-next.log 2>&1 &
+          echo $! > /tmp/vamola-next.pid
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/vamola-next.log
+          exit 1
+      - name: Run real HTTP session-cookie integration tests
+        run: npm run test:http
+        env:
+          API_BASE_URL: http://127.0.0.1:3000
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/vamola?schema=api_integration
