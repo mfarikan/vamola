@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireSession();
   if (auth.response) return auth.response;
-  if (!hasSystemRole(auth.user!, ["GOVERNANCE_ADMIN"])) return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
+  if (auth.user!.systemRole !== "GOVERNANCE_ADMIN") return NextResponse.json({ error: "Birim yönetimi için yönetim yetkisi gerekir." }, { status: 403 });
   try {
     const body = await request.json();
     const code = typeof body.code === "string" ? body.code.trim() : "";
