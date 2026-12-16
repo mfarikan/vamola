@@ -22,7 +22,7 @@ Uygulama varsayılan olarak http://localhost:3000 adresinde açılır.
 
 ## Testler
 
-Kimlik doğrulama yardımcılarının birim testleri `npm test` komutuyla çalıştırılır. CI iş akışı Prisma istemci üretimi, TypeScript kontrolü, birim testleri ve üretim derlemesini yürütür.
+`npm test` birim testlerini ve PostgreSQL üzerinde çalışan API entegrasyon testlerini yürütür. Gerçek HTTP oturum/çerez testleri için uygulamayı başlatıp `API_BASE_URL` ve `DATABASE_URL` değişkenlerini tanımladıktan sonra `npm run test:http` çalıştırılır. CI; bağımlılık denetimi, migration ön koşulları ve kısıt doğrulaması, Prisma şema kontrolü, TypeScript, veritabanı testleri, üretim derlemesi ve gerçek HTTP testlerini çalıştırır.
 
 ## Ürün isimlendirme sicili
 
@@ -69,4 +69,4 @@ Bu uygulama henüz üretim ortamına hazır değildir. Gerçek kayıtları veya 
 - KVKK ve ilgili sözleşmesel/kurumsal yükümlülükler için güvenlik ve veri koruma değerlendirmesi
 - Güvenlik testleri, bağımlılık denetimi ve üretim dağıtımı
 
-API uçları oturum denetimi ve temel birim/rol kontrolleriyle korunmaktadır. İlk yönetici hesabı, veritabanında henüz kullanıcı yokken BOOTSTRAP_SECRET başlığıyla /api/auth/bootstrap uç noktasına bir defa gönderilen kurulum isteğiyle oluşturulur. Bu gizli değer en az 32 karakter olmalı, güvenli bir parola yöneticisinde saklanmalı ve ilk kurulumdan sonra ortam değişkeninden kaldırılmalıdır. Kullanıcılar daha sonra yönetici hesabıyla /api/users üzerinden oluşturulur. Bu geliştirme sürümü henüz MFA, kapsamlı rol matrisi testi veya üretim güvenlik denetimi içermemektedir. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
+Kritik erişim kontrolü akışları için birim, PostgreSQL ve gerçek HTTP oturum testleri bulunmaktadır; bu kapsam tüm API uçlarının bağımsız güvenlik denetiminden geçtiği anlamına gelmez. İlk yönetici hesabı, veritabanında henüz kullanıcı yokken BOOTSTRAP_SECRET başlığıyla /api/auth/bootstrap uç noktasına bir defa gönderilen kurulum isteğiyle oluşturulur. Bu gizli değer en az 32 karakter olmalı, güvenli bir parola yöneticisinde saklanmalı ve ilk kurulumdan sonra ortam değişkeninden kaldırılmalıdır. Kullanıcılar daha sonra yönetici hesabıyla /api/users üzerinden oluşturulur. MFA isteğe bağlıdır; tüm hesaplar için zorunlu kılınmış değildir. Uygulama henüz bağımsız üretim güvenlik denetiminden geçmemiştir. Uygulamayı internete açık hale getirmeyin. Saklama süreleri, imha tarihleri veya hukuki zorunluluklar sistem tarafından kendiliğinden belirlenmez; bunlar onaylı VAMOLA kayıt saklama politikasıyla tanımlanmalıdır.
