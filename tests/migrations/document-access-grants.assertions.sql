@@ -45,6 +45,22 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN
     NULL;
   END;
+
+  BEGIN
+    INSERT INTO "DocumentAccessGrant" ("id", "documentId", "userId", "unitId", "grantedBy")
+    VALUES ('invalid-user', 'doc-1', 'missing-user', NULL, 'governance-admin');
+    RAISE EXCEPTION 'Expected user foreign key to reject a missing parent';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO "DocumentAccessGrant" ("id", "documentId", "userId", "unitId", "grantedBy")
+    VALUES ('invalid-unit', 'doc-1', NULL, 'missing-unit', 'governance-admin');
+    RAISE EXCEPTION 'Expected unit foreign key to reject a missing parent';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
 END $$;
 
 DO $$
