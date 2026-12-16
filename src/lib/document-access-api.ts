@@ -6,20 +6,13 @@ type AuthResult = {
   response: NextResponse | null;
 };
 type Db = {
-  document: {
-    findUnique(args: unknown): Promise<any>;
-  };
-  documentAccessGrant: {
-    findMany(args: unknown): Promise<any[]>;
-    findFirst(args: unknown): Promise<any>;
-    create(args: unknown): Promise<any>;
-    delete(args: unknown): Promise<any>;
-  };
-  userAccount: { findFirst(args: unknown): Promise<any> };
-  orgUnit: { findFirst(args: unknown): Promise<any> };
-  auditEvent: { create(args: unknown): Promise<any> };
-  $transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
-};
+  document: any;
+  documentAccessGrant: any;
+  userAccount: any;
+  orgUnit: any;
+  auditEvent: any;
+  $transaction: any;
+}
 type Dependencies = { requireSession(): Promise<AuthResult>; prisma: Db };
 
 export function createDocumentAccessHandlers({ requireSession, prisma }: Dependencies) {
