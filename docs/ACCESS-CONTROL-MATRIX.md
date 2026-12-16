@@ -1,0 +1,63 @@
+# Kimlik, Oturum ve Erişim Kontrolü
+
+**Durum:** İlk uygulama katmanı  
+**Kapsam:** Kullanıcı hesabı, oturum, sistem rolü ve organizasyon birimi üyeliği
+
+## 1. Kimlik doğrulama
+
+- Parolalar bcrypt ile maliyet faktörü 12 kullanılarak özetlenir; düz parola saklanmaz.
+- Oturum belirteci kriptografik güvenli rastgele 256 bit değerden üretilir.
+- Veritabanında oturum belirtecinin kendisi değil SHA-256 özeti saklanır.
+- Oturum 8 saat geçerlidir; çıkışta sunucu tarafında iptal edilir.
+- Tarayıcı çerezi HttpOnly, SameSite=Strict ve üretimde Secure olarak ayarlanır.
+- Pasif kullanıcıya ait oturumlar geçersiz kabul edilir.
+- İlk yönetici yalnızca kullanıcı tablosu boşken ve en az 32 karakterlik BOOTSTRAP_SECRET doğrulandığında kurulabilir. Kurulumdan sonra bu değişken kaldırılmalıdır.
+
+## 2. Sistem rolleri
+
+| Rol | Kapsam |
+|---|---|
+| ADMIN | Tüm sistem kayıtları, kullanıcılar, roller, birimler ve denetim kayıtları |
+| GOVERNANCE_ADMIN | Kurumsal/genel doküman erişimi, envanter aktarımı, birim yönetimi ve genel denetim görünümü |
+| UNIT_MANAGER | Tek başına global yetki vermez; birim üyeliğiyle birim kapsamı içinde yönetim |
+| EDITOR | Tek başına global yetki vermez; birim üyeliğiyle doküman düzenleme |
+| REVIEWER | Tek başına global yetki vermez; birim üyeliğiyle inceleme/onay |
+| VIEWER | Tek başına global yetki vermez; birim üyeliğiyle salt okunur erişim |
+| USER | Birim üyeliğiyle tanımlanan erişim |
+
+## 3. Birim rolleri
+
+| Birim rolü | Görüntüleme | Doküman düzenleme | İnceleme/onay |
+|---|---:|---:|---:|
+| UNIT_MANAGER | Evet | Evet | Evet |
+| DOCUMENT_OWNER | Evet | Evet | Hayır |
+| EDITOR | Evet | Evet | Hayır |
+| REVIEWER | Evet | Hayır | Evet |
+| VIEWER | Evet | Hayır | Hayır |
+
+Sistem yöneticisi ve yönetişim yöneticisi birim üyeliğinden bağımsız olarak global doküman erişimine sahiptir. Diğer rollerin yetkisi, etkin birim üyeliğiyle sınırlıdır. Birime atanmamış dokümanlar yalnızca global yetkili roller tarafından görüntülenebilir.
+
+## 4. Uygulanan kontroller
+
+- Uygulama sayfaları oturum çerezi yoksa giriş ekranına yönlendirilir.
+- Tüm doküman, birim, aktarım ve denetim API uçları sunucu tarafında oturum doğrular.
+- Doküman listesi ve detayları birim üyeliği kapsamına göre filtrelenir.
+- Doküman düzenleme, sürüm, dış kaynak ve saklama kaydı işlemleri birim düzenleme yetkisi ister.
+- Onay görevleri ve kararları birim inceleme/onay yetkisi ister.
+- Kullanıcı hesabı ve üyelik yönetimi yalnızca ADMIN rolüne açıktır.
+- Birim organizasyon yapısı ve genel denetim görünümü ADMIN veya GOVERNANCE_ADMIN rolüne açıktır.
+- Hassas işlemlerde denetim kaydına oturum açmış aktörün kullanıcı kimliği yazılır.
+
+## 5. Açık güvenlik işleri
+
+Bu katman ilk uygulamadır; üretim güvenlik onayı değildir. Üretim öncesinde en az aşağıdakiler tamamlanmalıdır:
+
+1. Kalıcı ve dağıtık hız sınırlama, başarısız giriş izleme ve hesap kilitleme.
+2. MFA veya kurumsal kimlik sağlayıcı entegrasyonu.
+3. Kullanıcı parolası sıfırlama, davet ve hesap kurtarma akışları.
+4. Her API uç noktası için otomatik rol/birim negatif testleri ve yatay yetki yükseltme testleri.
+5. Oturum yenileme, tüm oturumları iptal etme ve cihaz/oturum görünürlüğü.
+6. CSRF, güvenlik başlıkları, bağımlılık ve penetrasyon testleri.
+7. Üretim migration, yedekleme, geri yükleme ve olay müdahale prosedürleri.
+
+Bu uygulama mevcut durumda MFA, kalıcı hız sınırlama veya bağımsız güvenlik denetimi sunmaz. Bu nedenle internete açık üretim sistemi olarak kullanılmamalıdır.
