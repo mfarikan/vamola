@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSession, hasSystemRole, canReadDocument } from "@/lib/auth";
+import { requireSession, hasSystemRole } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
