@@ -21,7 +21,23 @@ export async function GET(request: NextRequest) {
           { documentCode: { contains: q, mode: "insensitive" } }
         ] } : {}),
         ...(status ? { status: status as never } : {}),
-        ...(auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN" ? {} : { ownerUnitId: { in: auth.user!.memberships.map(m => m.unitId) } })
+        AND: [{
+          OR: [
+            {
+              confidentiality: { notIn: ["CONFIDENTIAL", "RESTRICTED"] },
+              ...(auth.user!.systemRole === "ADMIN" || auth.user!.systemRole === "GOVERNANCE_ADMIN"
+                ? {}
+                : { OR: [{ confidentiality: "PUBLIC" }, { ownerUnitId: { in: auth.user!.memberships.map(m => m.unitId) } }] })
+            },
+            {
+              confidentiality: { in: ["CONFIDENTIAL", "RESTRICTED"] },
+              accessGrants: { some: { OR: [
+                { userId: auth.user!.id },
+                { unitId: { in: auth.user!.memberships.map(m => m.unitId) } }
+              ] } }
+            }
+          ]
+        }]
       },
       include: { ownerUnit: true, versions: { orderBy: { createdAt: "desc" }, take: 1 } },
       orderBy: { updatedAt: "desc" },
